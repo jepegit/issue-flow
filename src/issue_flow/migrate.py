@@ -6,7 +6,8 @@ command files, canonical snapshots, user-global copies, and config stems. The
 helpers here bring such a project up to date in a single ``update`` run:
 
 * :func:`migrate_config_stems` rewrites retired stems in ``config.toml``
-  (``[modes.*]`` lists and ``[issueflow.step_profiles]`` keys).
+  (``[modes.*]`` lists and ``[issueflow.step_profiles]`` keys), and replaces the
+  0.8.0 model settings with ``guidance``.
 * :func:`prune_retired_canonical_skills` removes retired folders from the
   canonical store under ``.issueflows/agent/skills/``.
 * :func:`prune_retired_user_global_skills` removes retired user-global copies
@@ -21,12 +22,14 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from typing import Any
 
 import tomlkit
 from rich.markup import escape
 
 import issue_flow.console_io as console_io
 from issue_flow.editors import EDITORS
+from issue_flow.modes import GUIDANCE_LEAN
 from issue_flow.skill_ownership import (
     foreign_skill_reason,
     load_stamp_hashes,
@@ -34,6 +37,7 @@ from issue_flow.skill_ownership import (
     user_global_stamp_key,
     write_stamp_hashes,
 )
+from issue_flow.step_profiles import RETIRED_PROFILES
 from issue_flow.templating import RETIRED_SKILLS, rename_removed_stems, rename_stem
 from issue_flow.user_global import (
     editor_user_global_skills_root,
@@ -41,6 +45,12 @@ from issue_flow.user_global import (
 )
 
 _MODE_LIST_KEYS = ("skills", "commands", "add", "remove")
+
+# Comments issue-flow wrote above settings that no longer exist.
+_RETIRED_COMMENTS = (
+    "# Bake MODEL & EXECUTION DIRECTIVE",
+    "# When true, rendered skills follow the Claude Fable",
+)
 
 
 def _rename_list(values: list[object], *, removing: bool) -> list[str] | None:
@@ -59,8 +69,30 @@ def _rename_list(values: list[object], *, removing: bool) -> list[str] | None:
     return renamed
 
 
+def _migrate_guidance(section: Any) -> list[str]:
+    """Turn 0.8.0's ``capable_model`` and step directives into ``guidance``."""
+    changes: list[str] = []
+    capable = section.pop("capable_model", None)
+    if capable is not None:
+        if capable is True and "guidance" not in section:
+            section["guidance"] = GUIDANCE_LEAN
+            changes.append('capable_model = true -> guidance = "lean"')
+        else:
+            changes.append("removed capable_model")
+    if section.pop("step_directives", None) is not None:
+        changes.append("removed step_directives")
+    profiles = section.get("step_profiles")
+    if isinstance(profiles, dict):
+        for stem in [s for s, value in profiles.items() if value in RETIRED_PROFILES]:
+            changes.append(f"removed [issueflow.step_profiles].{stem}")
+            del profiles[stem]
+        if not profiles:
+            del section["step_profiles"]
+    return changes
+
+
 def migrate_config_stems(cfg_path: Path) -> list[str]:
-    """Rewrite retired skill/command stems in ``config.toml``.
+    """Rewrite retired stems and settings in ``config.toml``.
 
     Returns a list of human-readable changes (empty when nothing changed).
     Comments and formatting outside the rewritten values are preserved.
@@ -100,8 +132,16 @@ def migrate_config_stems(cfg_path: Path) -> list[str]:
                 profiles[new] = value
             changes.append(f"[issueflow.step_profiles].{old} -> {new}")
 
+    if isinstance(section, dict):
+        changes += _migrate_guidance(section)
+
     if changes:
-        cfg_path.write_text(tomlkit.dumps(doc), encoding="utf-8")
+        kept = [
+            line
+            for line in tomlkit.dumps(doc).splitlines(keepends=True)
+            if not line.startswith(_RETIRED_COMMENTS)
+        ]
+        cfg_path.write_text("".join(kept), encoding="utf-8")
         for change in changes:
             console_io.console.print(
                 f"  [green]migrate[/green] {cfg_path.name}  {escape(change)}"

@@ -73,7 +73,7 @@ GitHub issues ranked for you.
 | Guide | When to use it |
 | --- | --- |
 | [Use pstack skills](pstack-skills.md) | Opt-in unslop / tdd / blast-radius and friends |
-| [Prepare for a capable model](capable-model.md) | `issue-flow prep fable` for Claude Fable 5.2 and similar models |
+| [Choose a guidance level](guidance-level.md) | Match the skills to a frontier or a smaller model |
 
 ## Something went wrong?
 

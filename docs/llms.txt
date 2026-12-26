@@ -11,7 +11,7 @@
 
 - [Getting started](https://issue-flow.readthedocs.io/en/latest/getting-started/): install uv + issue-flow, first `init`, `iflow setup`.
 - [How-to index](https://issue-flow.readthedocs.io/en/latest/how-to/): pick, worktrees, yolo, cycle, epics, cleanup.
-- [Prepare for a capable model](https://issue-flow.readthedocs.io/en/latest/how-to/capable-model/): `issue-flow prep fable` re-renders skills for Claude Fable 5.2 and similar models.
+- [Choose a guidance level](https://issue-flow.readthedocs.io/en/latest/how-to/guidance-level/): `issue-flow guidance lean|guided` matches the skills to a frontier or a smaller model.
 - [Command reference](https://issue-flow.readthedocs.io/en/latest/issue-workflow/): every command in detail (one table, then one section per command).
 - [CLI reference](https://issue-flow.readthedocs.io/en/latest/cli/): `init`, `update`, `workspace`, `agent`, completion.
 - Before close: `issue-flow agent verify` runs the local test gate (essential + changed tests, or the full suite).

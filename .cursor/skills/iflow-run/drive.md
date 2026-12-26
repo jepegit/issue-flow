@@ -12,7 +12,6 @@ those skills; this one only sequences them and records `drive_status.md`.
 
 ## Input
 
-
 - **`<N>`** — existing GitHub issue that becomes the epic anchor
   (required). Drive needs an existing anchor; if none exists, stop and
   point at `/iflow-issue epic <intent>`.
@@ -37,11 +36,9 @@ those skills; this one only sequences them and records `drive_status.md`.
 
 ## Instructions
 
-
 1. **Require `<N>`.** If missing or not a positive integer, **stop** and
    ask. Run `gh issue view <N> --repo <owner/repo>` to confirm the
    issue exists.
-
 
 2. **`dry-run`.** If the token is present: show whether
    `.issueflows/05-epics/epic<N>_plan.md` exists and
@@ -53,7 +50,6 @@ those skills; this one only sequences them and records `drive_status.md`.
    published yet); note that cleanup would be `local only`, `-d` on
    reachable branches plus `-D` on squash-landed ones (step 10). **Stop**
    without confirm or writes.
-
 
 3. **Drive confirm** (only planned interruption besides auto's budget
    ask and cycle/yolo stop conditions). Present in normal prose: issue
@@ -70,7 +66,6 @@ those skills; this one only sequences them and records `drive_status.md`.
    publish confirms, auto's overnight confirm, the non-yolo lane,
    final-review creates, and the local cleanup (both `-d` and `-D`) for
    the whole run.
-
 
 4. **Write / update `drive_status.md`** at
    `.issueflows/01-current-issues/drive_status.md`:

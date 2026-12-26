@@ -44,7 +44,8 @@ synopsis of every command is in the collapsible block below the tables.
 | Command | What it does |
 | --- | --- |
 | [`config add`](#issue-flow-config-add) | Create `.issueflows/config.toml` |
-| [`prep`](#issue-flow-prep) | Render skills for Claude Fable 5.2 and similar models |
+| [`guidance`](#issue-flow-guidance) | Choose how much the skills spell out: `lean` or `guided` |
+| [`prep`](#issue-flow-prep) | Older name for `guidance` |
 | `config show` / `config set` | Read or write a setting (see [Configuration](configuration.md)) |
 
 ### Changelog
@@ -381,29 +382,25 @@ aborts the rebase on any conflict it is not allowed to resolve, and never
 pushes — so exit 0 means "the branch now contains the default branch" and
 exit 1 means "nothing changed, a human decides".
 
-## `issue-flow prep` { #issue-flow-prep }
+## `issue-flow guidance` { #issue-flow-guidance }
 
-Prepare a scaffolded repo for Claude Fable 5.2 and similar capable models.
-This is a behaviour knob, separate from scaffolding `mode`.
+Choose how much the skills spell out, and re-render them.
 
 ```bash
-issue-flow prep            # print capable_model
-issue-flow prep fable      # turn the posture on and re-render
-issue-flow prep off        # turn it off and re-render
+issue-flow guidance            # print the level
+issue-flow guidance lean       # frontier models: goals, limits, evidence
+issue-flow guidance guided     # smaller models: numbered steps (default)
 ```
 
-`fable` (aliases `capable`, `on`) sets `capable_model = true`, sets
-`caveman_default = false`, and runs the same render as `issue-flow update`.
-The rendered rule tells the agent to finish the task, post a one-line update
-every few tool calls, and end a long turn with a recap that stands alone.
-Bookkeeping steps leave the model's effort at the editor setting. `/iflow-plan`
-still waits for Accept. `/iflow-run direct` still skips the plan file.
+It writes `[issueflow].guidance` and runs the same render as `issue-flow update`.
+Commands, checks, and merge rules are the same in both levels. Step by step:
+[Choose a guidance level](how-to/guidance-level.md).
 
-`off` (alias `standard`) sets `capable_model = false` and re-renders. It
-leaves `caveman_default` as it is. Turning the posture on asks once unless
-`--yes`.
+## `issue-flow prep` { #issue-flow-prep }
 
-Step-by-step: [Prepare for a capable model](how-to/capable-model.md).
+Older name for the same setting. `issue-flow prep fable` is `guidance lean` plus
+`caveman_default = false`, and asks once unless `--yes`. `issue-flow prep off` is
+`guidance guided` and leaves `caveman_default` as it is.
 
 ## `issue-flow config add` { #issue-flow-config-add }
 

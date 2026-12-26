@@ -1,18 +1,25 @@
-"""Step execution profiles for issue-flow lifecycle skills.
+"""Per-step overrides: guidance level, and Claude Code's model and effort.
 
-Each lifecycle skill maps to ``economy`` (prioritize speed and token economy)
-or ``reasoning`` (prioritize deep thinking). Packaged defaults ship in
-``step_profiles.toml``; projects may override stems in
-``.issueflows/config.toml`` under ``[issueflow.step_profiles]``.
+``[issueflow.step_profiles]`` in ``.issueflows/config.toml`` maps a skill to a
+guidance level, or to a table when the step should also pick a model or effort::
+
+    [issueflow.step_profiles]
+    iflow_close = "lean"
+    iflow_build = { guidance = "guided", model = "opus", effort = "high" }
+
+``model`` and ``effort`` become Claude Code skill frontmatter. Other editors have
+no such setting, so nothing is rendered for them.
 """
 
 from __future__ import annotations
 
 import re
 import tomllib
-from importlib import resources
-from typing import Literal
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
+from issue_flow.modes import ALLOWED_GUIDANCE, normalize_guidance
 from issue_flow.templating import (
     COMMAND_NAMES,
     OPTIONAL_SKILL_DIRS,
@@ -20,14 +27,12 @@ from issue_flow.templating import (
     rename_stem,
 )
 
-StepProfile = Literal["economy", "reasoning"]
+ALLOWED_EFFORT = frozenset({"low", "medium", "high", "xhigh", "max"})
+# Values before guidance levels existed. They only chose a sentence of advice, so
+# they are ignored, and ``issue-flow update`` removes them.
+RETIRED_PROFILES = frozenset({"economy", "reasoning"})
 
-_PROFILES_RESOURCE = "step_profiles.toml"
-_VALID_PROFILES: frozenset[str] = frozenset({"economy", "reasoning"})
-
-# Lifecycle skills that receive a MODEL & EXECUTION DIRECTIVE (excludes the
-# behaviour skills caveman / grill_me and the vendored optional skills, whose
-# bodies issue-flow does not edit).
+# The behaviour skills and the vendored optional skills take no profile.
 LIFECYCLE_SKILL_STEMS: frozenset[str] = frozenset(
     stem
     for stem in SKILL_DIRS
@@ -38,99 +43,97 @@ _COMMAND_TO_SKILL: dict[str, str] = {
     "iflow": "iflow_iflow",
     **{name: name.replace("-", "_") for name in COMMAND_NAMES if name != "iflow"},
 }
+_SKILL_FILE_RE = re.compile(r"skills/([^/]+)/[^/]+\.md\.j2")
+_COMMAND_FILE_RE = re.compile(r"commands/(.+)\.md\.j2")
 
 
-def _load_packaged_defaults() -> dict[str, StepProfile]:
-    ref = resources.files("issue_flow").joinpath(_PROFILES_RESOURCE)
-    data = tomllib.loads(ref.read_text(encoding="utf-8"))
-    raw = data.get("defaults", {})
-    result: dict[str, StepProfile] = {}
-    for stem, value in raw.items():
-        profile = str(value).strip().lower()
-        if profile not in _VALID_PROFILES:
-            raise ValueError(
-                f"Invalid step profile {profile!r} for {stem!r} in {_PROFILES_RESOURCE}"
-            )
-        if stem not in LIFECYCLE_SKILL_STEMS:
-            raise ValueError(f"Unknown skill stem {stem!r} in {_PROFILES_RESOURCE}")
-        result[stem] = profile  # type: ignore[assignment]
-    missing = LIFECYCLE_SKILL_STEMS - set(result)
-    if missing:
+@dataclass(frozen=True)
+class StepProfile:
+    """What one step overrides; ``None`` keeps the project's or editor's setting."""
+
+    guidance: str | None = None
+    model: str | None = None
+    effort: str | None = None
+
+
+def _parse_profile(stem: str, value: Any, path: Path) -> StepProfile:
+    where = f"[issueflow.step_profiles].{stem} in {path}"
+    fields = value if isinstance(value, dict) else {"guidance": value}
+    unknown = set(fields) - {"guidance", "model", "effort"}
+    if unknown:
+        raise ValueError(f"Unknown keys {sorted(unknown)} for {where}")
+    guidance = fields.get("guidance")
+    if guidance is not None and normalize_guidance(str(guidance)) is None:
         raise ValueError(
-            f"{_PROFILES_RESOURCE} is missing defaults for: {sorted(missing)}"
+            f"Invalid guidance {guidance!r} for {where}; "
+            f"use one of {sorted(ALLOWED_GUIDANCE)}"
         )
-    return result
+    effort = fields.get("effort")
+    if effort is not None and effort not in ALLOWED_EFFORT:
+        raise ValueError(
+            f"Invalid effort {effort!r} for {where}; use one of {sorted(ALLOWED_EFFORT)}"
+        )
+    model = fields.get("model")
+    if model is not None and not re.fullmatch(r"[\w.\[\]:/@-]+", str(model)):
+        raise ValueError(f"Invalid model {model!r} for {where}")
+    return StepProfile(
+        guidance=normalize_guidance(str(guidance)) if guidance is not None else None,
+        model=model,
+        effort=effort,
+    )
 
 
-PACKAGED_DEFAULTS: dict[str, StepProfile] = _load_packaged_defaults()
-
-
-def read_project_overrides(cfg_path) -> dict[str, StepProfile]:
-    """Return ``[issueflow.step_profiles]`` overrides from ``config.toml``."""
-    from pathlib import Path
-
+def resolve_all(cfg_path: Path) -> dict[str, StepProfile]:
+    """The configured step profiles, by skill stem (empty when none are set)."""
     path = Path(cfg_path)
     if not path.is_file():
         return {}
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
-    section = data.get("issueflow")
-    if not isinstance(section, dict):
-        return {}
-    raw = section.get("step_profiles")
+    section = tomllib.loads(path.read_text(encoding="utf-8")).get("issueflow")
+    raw = section.get("step_profiles") if isinstance(section, dict) else None
     if not isinstance(raw, dict):
         return {}
-    overrides: dict[str, StepProfile] = {}
+    profiles: dict[str, StepProfile] = {}
     for raw_stem, value in raw.items():
+        if isinstance(value, str) and value.strip().lower() in RETIRED_PROFILES:
+            continue
         stem = rename_stem(str(raw_stem))
-        profile = str(value).strip().lower()
-        if profile not in _VALID_PROFILES:
-            raise ValueError(f"Invalid step profile {profile!r} for {stem!r} in {path}")
         if stem not in LIFECYCLE_SKILL_STEMS:
             raise ValueError(
                 f"Unknown skill stem {stem!r} in [issueflow.step_profiles] ({path})"
             )
-        overrides[stem] = profile  # type: ignore[assignment]
-    return overrides
-
-
-def resolve_all(cfg_path) -> dict[str, StepProfile]:
-    """Merge packaged defaults with project overrides (project wins)."""
-    merged = dict(PACKAGED_DEFAULTS)
-    merged.update(read_project_overrides(cfg_path))
-    return merged
-
-
-def resolve_for_stem(cfg_path, stem: str) -> StepProfile | None:
-    """Return the profile for ``stem``, or ``None`` when not a lifecycle skill."""
-    if stem not in LIFECYCLE_SKILL_STEMS:
-        return None
-    return resolve_all(cfg_path)[stem]
+        profiles[stem] = _parse_profile(stem, value, path)
+    return profiles
 
 
 def skill_stem_for_template(template_name: str) -> str | None:
-    """Map a manifest template path to a lifecycle skill stem, if any."""
-    if template_name.startswith("skills/") and template_name.endswith("/SKILL.md.j2"):
-        stem = template_name.removeprefix("skills/").removesuffix("/SKILL.md.j2")
-        if stem in LIFECYCLE_SKILL_STEMS:
-            return stem
+    """Lifecycle skill a template belongs to (mode files included), if any."""
+    skill = _SKILL_FILE_RE.fullmatch(template_name)
+    command = _COMMAND_FILE_RE.fullmatch(template_name)
+    if skill:
+        stem = skill.group(1)
+    elif command:
+        stem = _COMMAND_TO_SKILL.get(command.group(1))
+    else:
         return None
-    match = re.fullmatch(r"commands/(.+)\.md\.j2", template_name)
-    if match:
-        command = match.group(1)
-        stem = _COMMAND_TO_SKILL.get(command)
-        if stem in LIFECYCLE_SKILL_STEMS:
-            return stem
-    return None
+    return stem if stem in LIFECYCLE_SKILL_STEMS else None
 
 
 def enrich_render_context(
     context: dict[str, object], template_name: str
 ) -> dict[str, object]:
-    """Copy ``context`` and set ``step_profile`` when rendering a lifecycle surface."""
+    """Copy ``context`` with the step's own guidance and Claude Code frontmatter."""
     render_context = dict(context)
+    profiles = context.get("step_profiles")
     stem = skill_stem_for_template(template_name)
-    if stem is not None:
-        profiles = context.get("step_profiles")
-        if isinstance(profiles, dict) and stem in profiles:
-            render_context["step_profile"] = profiles[stem]
+    profile = profiles.get(stem) if isinstance(profiles, dict) else None
+    if profile is None:
+        return render_context
+    if profile.guidance is not None:
+        render_context["guidance"] = profile.guidance
+    if context.get("editor") == "claude":
+        render_context["skill_frontmatter"] = {
+            key: value
+            for key, value in (("model", profile.model), ("effort", profile.effort))
+            if value is not None
+        }
     return render_context

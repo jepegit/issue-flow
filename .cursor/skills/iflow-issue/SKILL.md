@@ -13,30 +13,14 @@ issue-flow-version: 0.8.0
 
 Create or reshape GitHub issues. Every mode shows what it will create or change and asks before writing to GitHub.
 
-
 **Invoke:** type `iflow issue` in chat, or `/iflow-issue` from the slash menu (`iflow-issue` also works).
-
-
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: reasoning** — Prioritize deep thinking and careful trade-offs over speed or token economy.
-
-In Cursor: switch to a thinking-capable model before invoking this step (not Auto-only).
-
-
-
-Keep scope tight to what this step requires.
-
-
-
 
 ### Start
 
-Run `issue-flow agent brief --json` (add the issue number when you were given one, and `-C <path>` for a named repository). It returns the repository, issue, branch state, test command, plan excerpt, and next step. Work in its `project_root` and pass its `repo` as `--repo` to `gh`. On exit 1, ask the user about its `blockers`. If the CLI is missing, say so in one line and use `git` and `gh`.
-
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Pick the mode
 

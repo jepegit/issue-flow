@@ -1,81 +1,69 @@
 ---
 name: iflow-plan
 description: >-
-  Drafts a structured plan in issueN_plan.md and gets explicit user
-  confirmation before any implementation starts.
+  Writes issueN_plan.md: what done means, how to check it, and what is
+  still open. Stops for the user's approval when the plan needs it.
 disable-model-invocation: true
 ---
 
 # issue-flow — issue plan (`/iflow-plan`)
 
-Follow this skill to **design the approach** for the focus issue before touching code, and to get the plan confirmed ahead of `/iflow-build`.
+
+{% set current = issueflows_dir ~ "/" ~ current_issues_folder %}
+Decide what done means for the focus issue, before any source code changes. The only file this step writes is `{{ current }}/issue<N>_plan.md`.
 
 {% set iflow_step = "plan" %}
 {% include "skills/_invocation_forms.md.j2" %}
 
-{% include "skills/_model_directive.md.j2" %}
-
 {% include "skills/_start.md.j2" %}
 
-## Optional tokens (command input)
+{%- if hands_off or auto_graphify_on_plan or graphify_gitignored %}
+**Refresh the knowledge graph first.**{% if hands_off %} `hands_off` is on: do this before every plan.{% endif %}{% if graphify_gitignored %} `graphify_gitignored = true`: the graph is not in git, so rebuild it.{% endif %}{% if auto_graphify_on_plan %} `auto_graphify_on_plan = true`.{% endif %} Run `issue-flow graphify -C <project_root>`. If it fails, report that and continue with grep.{% if auto_graphify_on_plan or graphify_gitignored %} Leave `extract` to the user (needs an API key).{% endif %}
 
-- **`nobuild`** — skip the `auto_build` chain for this run (after Accept, ask / tell the user to run `/iflow-build` even when `auto_build` is true).
-
-## Instructions
-
-> **CLI fast path (optional).** If the `issue-flow` CLI is on `PATH`, run
-> `issue-flow agent preflight` for the branch status preflight (step 2). The
-> CLI is optional: if it is missing or errors, fall back to the manual commands
-> below.
-
-1. **Find the focus issue.** Look in `{{ issueflows_dir }}/{{ current_issues_folder }}/` for `issue<N>_original.md`. If it is missing or multiple groups are ambiguous, **stop** and ask. Suggest `/iflow-pick` first.
-
-2. **Branch status preflight** (non-destructive). Detect the default branch (prefer `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, else `git symbolic-ref --quiet --short refs/remotes/origin/HEAD`, else `main`). Run `git fetch --prune`. Report current branch, clean/dirty working tree, and ahead/behind vs `origin/<default>`. If on the default branch, suggest creating an issue branch (`git switch -c <N>-<short-slug>`) for the user to run — planning itself does not require a branch switch.
-{% if hands_off or auto_graphify_on_plan or graphify_gitignored %}
-2.5 **Refresh knowledge graph (configured).**{% if hands_off %} `hands_off` is on: run this before every plan, including each child plan in a hands-off drive.{% endif %}{% if graphify_gitignored %} `graphify_gitignored = true`: `graphify-out/` is gitignored, so rebuild before prior-art.{% endif %}{% if auto_graphify_on_plan %} `auto_graphify_on_plan = true`.{% endif %} Before prior-art discovery, run `issue-flow graphify -C <project_root>` (default AST `update`, no LLM key). If `graphify` is missing or the command exits non-zero, **report the failure and continue** with grep-only prior art.{% if auto_graphify_on_plan or graphify_gitignored %} Leave `extract` to the user (needs an API key).{% endif %}
 {% endif %}
-3. **Read context.** Load `issue<N>_original.md` and any existing `issue<N>_status.md`. If `{{ issueflows_dir }}/{{ designs_folder }}/this-project.md` exists, read it for project-specific context, then skim `{{ issueflows_dir }}/{{ designs_folder }}/` for relevant design docs.
+{% if guidance == "lean" %}
+## Work
 
-4. **Prior-art discovery** (before drafting the plan):
-   - **Toolbox:** Skim `{{ issueflows_dir }}/{{ tools_folder }}/` (start with its `README.md` index) for an existing helper that already does part of the work, so the plan reuses it instead of proposing a new script.
-   - **Graph (optional):** If `graphify-out/GRAPH_REPORT.md` exists, skim **God Nodes**, **Communities**, and **Suggested Questions** whose names touch the affected area; note community numbers. If absent, skip (grep-only is fine).
-   - **Grep:** Search for sibling helpers / functions adjacent to the new work (domain prefixes like `filter_*`, `remove_*`, or names from the issue / graph).
-   - **Record:** Under **`## Constraints`**, add **`### Prior art`** listing each hit (function + module, convention, mirror / coexist / migrate later). If nothing relevant: `- None found (toolbox + grep + graph checked).`
-   - **Strong overlap:** Put merge-vs-coexist decisions in **`## Open questions`**, not silent choices in Approach.
+- Read the issue, `{{ issueflows_dir }}/{{ designs_folder }}/this-project.md`, and the design docs, code, and tests that matter here. Prefer an existing helper (code, or `{{ issueflows_dir }}/{{ tools_folder }}/`) over a new one.
+{% if "grill_me" in included_skills and grill_me_default %}- Grilling is **on by default**: follow the [`grill-me`](../grill-me/SKILL.md) skill before writing the plan.
+{% endif %}- Write the plan with these sections: **Goal**, **Acceptance criteria** (each one a command or an observation that shows it holds), **Constraints** (with `### Prior art` when something similar exists), **Open questions**. Add an approach only where it is not obvious.
+- When an existing plan is there, update it and keep what the user wrote.
 
-5. **Explore read-only** — search code, read files most likely to change, check existing tests; keep research proportional to the issue.
-{% if "grill_me" in included_skills %}
+## Stop or continue
 
-5a. **Grill the approach** (planning interview).{% if grill_me_default %} For this project grilling is **on by default**: before drafting the plan, follow the [`grill-me`](../grill-me/SKILL.md) skill — interview the user one question at a time (each with a recommended answer; explore the code/issue instead of asking when answerable) until every branch of the decision tree is resolved, then fold the agreed decisions into the plan below. Drop it for the rest of a session with "stop grilling" / "normal mode".{% else %} The [`grill-me`](../grill-me/SKILL.md) skill is available to stress-test the approach before drafting: ask the user to "grill me" (or turn it on by default with `grill_me_default = true` in `{{ issueflows_dir }}/config.toml`). It interviews one question at a time until every decision branch is resolved, then feeds the conclusions into the plan.{% endif %}
-{% endif %}
-
-6. **Write `issue<N>_plan.md`** under `{{ issueflows_dir }}/{{ current_issues_folder }}/` with these sections:
-   - **Goal** — one or two sentences.
-   - **Constraints** — project rules, back-compat, scope limits; include **`### Prior art`** (from step 4).
-   - **Approach** — concrete design, data flow, ordering.
-   - **Files to touch** — path + what changes for each.
-   - **Test strategy** — the project's documented test command (e.g. `uv run pytest`, or `pytest` inside the activated conda env) and any new tests.
-   - **Open questions** — anything that needs the user's call before coding.
-
-   Keep it terse but specific. Use markdown links to files when useful.
-
-7. **Scope check.** If the plan is broad (many unrelated files, mixes refactors with feature work, multiple independent deliverables), propose `/iflow-issue split` (flat 2–5 children) or `/iflow-issue epic` (staged) before finalizing; creating children is `/iflow-issue`'s job.
-
-8. **Confirm with the user.** Present the plan and **stop**. Accept one of: **Accept** (ready for `/iflow-build`), **Revise** (update `issue<N>_plan.md` in place and re-confirm), or **Abort**.
-{% if auto_build and "iflow_build" in included_skills %}
-   On **Accept** (and no trailing **`nobuild`**), follow the `iflow-build` skill immediately — briefly note that `auto_build` chained the handoff. Still write no code *before* Accept. With **`nobuild`**, or when the user only wants to park the accepted plan, tell them to run `/iflow-build` later instead of chaining.
+- **Several independent deliverables:** propose `/iflow-issue split` or `/iflow-issue epic` and stop.
+- **An open question, or a risky change** ({% include "skills/_risk_triggers.md.j2" %}): show the plan and stop for **Accept**, **Revise**, or **Abort**. A confirmed hands-off run already counts as Accept for a risky change, not for an open question.
+- **Otherwise:** show the plan in a few lines and{% if auto_build and "iflow_build" in included_skills %} continue with the `iflow-build` skill (`auto_build` chained the handoff). `nobuild` stops here instead.{% else %} tell the user to run `/iflow-build`.{% endif %}
 {% else %}
-   Stop here. Tell the user to run `/iflow-build` once they Accept.
+## Steps
+
+1. **Read.** Open `issue<N>_original.md`. If it is missing, stop and suggest `/iflow-pick`. Then read `{{ issueflows_dir }}/{{ designs_folder }}/this-project.md` and the design docs whose names match the issue.
+2. **Find prior art.** Read `{{ issueflows_dir }}/{{ tools_folder }}/README.md` and search the code for functions that already do part of the work.{% if suggest_graphify %} If `graphify-out/GRAPH_REPORT.md` exists, skim it first.{% endif %} Reuse them.
+3. **Read the code** you expect to change, and its tests. Change nothing.
+{% if "grill_me" in included_skills %}4. **Grill the approach.**{% if grill_me_default %} **On by default** here: follow the [`grill-me`](../grill-me/SKILL.md) skill, one question at a time, until every decision is made.{% else %} Only when the user says "grill me": follow the [`grill-me`](../grill-me/SKILL.md) skill.{% endif %}
+{% else %}4. **List the decisions** only the user can make. They go under Open questions.
+{% endif %}5. **Write the plan** with exactly these sections:
+
+   ```markdown
+   ## Goal
+   One or two sentences.
+   ## Acceptance criteria
+   - What must be true, and the command that shows it.
+   ## Constraints
+   ### Prior art
+   - function and module, and how this work uses it. Or "None found".
+   ## Files to change
+   - path: what changes
+   ## Steps
+   1. One change. Check: the command to run and the result to expect.
+   ## Open questions
+   - None
+   ```
+
+   When a plan file already exists, ask before you overwrite it.
+6. **Check the size.** Several independent deliverables, or a mix of refactoring and new features: propose `/iflow-issue split` (2–5 issues) or `/iflow-issue epic` (stages) and stop.
+7. **Stop for approval.** Show the plan and ask for one of: **Accept**, **Revise** (update the file and ask again), **Abort**. Name any risky change: {% include "skills/_risk_triggers.md.j2" %}. Only a confirmed hands-off run skips this stop.
+{% if auto_build and "iflow_build" in included_skills %}8. **After Accept,** follow the `iflow-build` skill and say that `auto_build` chained the handoff. With `nobuild`, tell the user to run `/iflow-build` later.
+{% else %}8. **After Accept,** stop. Tell the user to run `/iflow-build`.
 {% endif %}
-
-9. **Conflict on existing `issue<N>_plan.md`.** Ask before overwriting. Offer: update in place (after review), keep both (`issue<N>_plan.v2.md`), or leave as is.
-
-## Constraints
-
-- `/iflow-plan` is **read-only on source code** until Accept. The only file it writes before Accept is `{{ issueflows_dir }}/{{ current_issues_folder }}/issue<N>_plan.md`.
-- Folder moves between `01-` / `02-` / `03-`, tests, and package managers belong to `/iflow-build` and `/iflow-close`, not planning.
-{% if auto_build and "iflow_build" in included_skills %}
-- `auto_build` only skips the post-Accept pause; Accept / Revise / Abort stay gated. Trailing `nobuild` skips the chain once.
-{% else %}
-- Hand off to `/iflow-build` once the user confirms; implementation starts there.
 {% endif %}

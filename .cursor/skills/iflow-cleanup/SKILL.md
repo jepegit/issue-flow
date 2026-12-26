@@ -14,29 +14,14 @@ issue-flow-version: 0.8.0
 
 Post-merge branch hygiene after a PR has landed.
 
-
 **Invoke:** type `iflow cleanup` in chat, or `/iflow-cleanup` from the slash menu (`iflow-cleanup` also works).
-
-
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: economy** — Prioritize speed and token economy over deep reasoning.
-
-In Cursor: use **Auto** or a fast model before invoking this step.
-
-
-
-Keep scope tight to what this step requires.
-
-
-
 
 ### Start
 
-Run `issue-flow agent brief --json` (add the issue number when you were given one, and `-C <path>` for a named repository). It returns the repository, issue, branch state, test command, plan excerpt, and next step. Work in its `project_root` and pass its `repo` as `--repo` to `gh`. On exit 1, ask the user about its `blockers`. If the CLI is missing, say so in one line and use `git` and `gh`.
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Input
 
@@ -78,7 +63,6 @@ Run `issue-flow agent brief --json` (add the issue number when you were given on
    - **Planned release.** When `/iflow-close` planned a tag or recorded a publish label (status file) and the tag or GitHub release is missing, create it **after** the pull: `gh release create "v<version>" --generate-notes`, or `git tag <planned>` + `git push origin <planned>` for tag-only projects. An ordinary bump gets no release.
 
 If `git pull --ff-only` fails on default (or home default is ahead of origin), run `issue-flow agent default-sync --json` (classify-only) and print ahead/behind, the unique commits, and its `action`: `even` / `ff_only` → retry the pull; `report_ahead` → show the commits, never silent-push; `tracking_pr` / `replay_tracking` → move the commits to a chore branch and open a small PR; `stop_product` → stop, the user decides. Never rebase default, force-push default, or push default to skip CI.
-
 
 6. **Force-delete confirm (Phase A2 — only when `squash_landed` or `merged_pr_divergent` is non-empty).** A **separate** yes/no; A1's yes never implies it. With `drive` / `landed`, the orchestrator's confirm replaces the prompt (narrowed scope; still print every `<name> <tip>`).
    - Explain that a squash merge leaves no reachable tip, so these need `git branch -D`, which skips git's safety check.

@@ -70,4 +70,6 @@ current issue**. `/iflow-doctor` may audit the whole suite against this table.
 | `tests/test_merge_gate_config.py` (module) | no | no | `test_command`, `yolo_max_files`, `yolo_max_lines` settings | — | Pure tmp-dir |
 | `tests/test_merge_gate.py` (module) | no | no | `merge_gate.*`, `agent.run_pr_ready(hands_off / yolo)` | — | Real temp git repos, faked PR; red or pending CI must stop a merge without branch protection |
 | `tests/test_evals.py` (module) | no | no | `evals/run.py::prepare`, `evals/score.py` | — | Sets up real temp repos with a fake `gh`; runs no model |
+| `tests/test_guidance.py` (module) | no | no | `Settings.resolve_guidance`, `cli guidance` / `prep`, `migrate._migrate_guidance`, both renders of the lifecycle skills | — | Word budgets per level; both levels must name the same commands |
+| `tests/test_step_profiles.py` (module) | no | no | `step_profiles.*` | #113 | Rewritten for guidance, model, and effort overrides |
 | `tests/test_agent_brief.py` (module) | no | no | `brief.*`, `agent.resolve_payload` / `state_payload` / `preflight_payload` | — | Real temp git repos; every lifecycle skill must include `_start.md.j2` |

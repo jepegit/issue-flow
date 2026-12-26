@@ -6035,8 +6035,8 @@ def _print_config_guide(console: Console, cfg_path: Path) -> None:
         "re-run 'issue-flow update' so close/yolo re-render.[/dim]"
     )
     console.print(
-        "  [dim]- [bold]step_directives[/bold] / [bold]model_label_flows[/bold]: "
-        "bake MODEL & EXECUTION DIRECTIVE sections into lifecycle skills; optional "
+        "  [dim]- [bold]guidance[/bold]: 'guided' (numbered steps) or 'lean' (goals and "
+        "limits, for frontier models); [bold]model_label_flows[/bold]: optional "
         "label hints during /iflow-pick; re-run 'issue-flow update' after changing.[/dim]"
     )
     console.print(
@@ -6055,7 +6055,7 @@ def _print_config_guide(console: Console, cfg_path: Path) -> None:
         "[bold]worktree_first[/bold] / "
         "[bold]auto_close[/bold] / [bold]auto_cleanup[/bold] / "
         "[bold]auto_plan[/bold] / [bold]auto_build[/bold] / "
-        "[bold]hands_off[/bold] / [bold]capable_model[/bold] / "
+        "[bold]hands_off[/bold] / "
         "[bold]early_pr[/bold] / [bold]fix_auto_name[/bold]; "
         "[bold]confirm_version_bump[/bold] / [bold]confirm_changelog_update[/bold] / "
         "[bold]defer_changelog[/bold]; "

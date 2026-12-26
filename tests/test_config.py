@@ -62,7 +62,7 @@ def test_template_context_keys(tmp_path: Path) -> None:
         "ops_label",
         "publish_label",
         "checks_watch_minutes",
-        "step_directives",
+        "guidance",
         "model_label_flows",
         "deep_model_label",
         "fast_model_label",
@@ -92,7 +92,6 @@ def test_template_context_keys(tmp_path: Path) -> None:
         "auto_plan",
         "auto_build",
         "hands_off",
-        "capable_model",
         "early_pr",
         "fix_auto_name",
         "confirm_changelog_update",
@@ -254,45 +253,6 @@ def test_hands_off_config_beats_env(
     monkeypatch.setenv("ISSUEFLOW_HANDS_OFF", "true")
     settings = Settings()
     assert settings.resolve_hands_off(tmp_path) is False
-
-
-def test_capable_model_off_by_default(
-    tmp_path: Path,
-    monkeypatch: "pytest.MonkeyPatch",  # noqa: F821
-) -> None:
-    """With no config and no env, the Fable-class posture stays off."""
-    monkeypatch.delenv("ISSUEFLOW_CAPABLE_MODEL", raising=False)
-    settings = Settings()
-    assert settings.resolve_capable_model(tmp_path) is False
-    assert settings.template_context(tmp_path)["capable_model"] is False
-
-
-def test_capable_model_from_config(tmp_path: Path) -> None:
-    """A persisted [issueflow].capable_model=true is honored."""
-    _write_config(tmp_path, "[issueflow]\ncapable_model = true\n")
-    settings = Settings()
-    assert settings.resolve_capable_model(tmp_path) is True
-
-
-def test_capable_model_from_env(
-    tmp_path: Path,
-    monkeypatch: "pytest.MonkeyPatch",  # noqa: F821
-) -> None:
-    """ISSUEFLOW_CAPABLE_MODEL is used when config does not set the key."""
-    monkeypatch.setenv("ISSUEFLOW_CAPABLE_MODEL", "true")
-    settings = Settings()
-    assert settings.resolve_capable_model(tmp_path) is True
-
-
-def test_capable_model_config_beats_env(
-    tmp_path: Path,
-    monkeypatch: "pytest.MonkeyPatch",  # noqa: F821
-) -> None:
-    """The persisted config value wins over a conflicting env var."""
-    _write_config(tmp_path, "[issueflow]\ncapable_model = false\n")
-    monkeypatch.setenv("ISSUEFLOW_CAPABLE_MODEL", "true")
-    settings = Settings()
-    assert settings.resolve_capable_model(tmp_path) is False
 
 
 def test_label_flows_on_by_default(
@@ -787,21 +747,6 @@ def test_auto_adversarial_loops_nonpositive_falls_back(
     assert settings.resolve_auto_adversarial_loops(tmp_path) == 2
 
 
-def test_step_directives_on_by_default(
-    tmp_path: Path,
-    monkeypatch: "pytest.MonkeyPatch",  # noqa: F821
-) -> None:
-    monkeypatch.delenv("ISSUEFLOW_STEP_DIRECTIVES", raising=False)
-    settings = Settings()
-    assert settings.resolve_step_directives(tmp_path) is True
-
-
-def test_step_directives_from_config(tmp_path: Path) -> None:
-    _write_config(tmp_path, "[issueflow]\nstep_directives = false\n")
-    settings = Settings()
-    assert settings.resolve_step_directives(tmp_path) is False
-
-
 def test_model_label_flows_off_by_default(
     tmp_path: Path,
     monkeypatch: "pytest.MonkeyPatch",  # noqa: F821
@@ -809,17 +754,6 @@ def test_model_label_flows_off_by_default(
     monkeypatch.delenv("ISSUEFLOW_MODEL_LABEL_FLOWS", raising=False)
     settings = Settings()
     assert settings.resolve_model_label_flows(tmp_path) is False
-
-
-def test_step_profiles_override_in_context(tmp_path: Path) -> None:
-    _write_config(
-        tmp_path,
-        '[issueflow]\n\n[issueflow.step_profiles]\niflow_init = "reasoning"\n',
-    )
-    settings = Settings()
-    profiles = settings.template_context(tmp_path)["step_profiles"]
-    assert profiles["iflow_setup"] == "reasoning"
-    assert profiles["iflow_plan"] == "reasoning"
 
 
 def test_pstack_skills_empty_by_default(

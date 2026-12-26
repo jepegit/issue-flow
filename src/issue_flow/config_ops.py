@@ -21,6 +21,7 @@ from tomlkit.items import Item
 
 from issue_flow.modes import (
     ALLOWED_ESSENTIAL_REVIEWS,
+    ALLOWED_GUIDANCE,
     ALLOWED_PR_MERGE_METHODS,
     ALLOWED_CYCLE_NONYOLO,
     ALLOWED_CYCLE_ONFAIL,
@@ -59,7 +60,7 @@ CONFIG_KEYS: dict[str, ConfigKeySpec] = {
     "ops_label": ConfigKeySpec("str"),
     "publish_label": ConfigKeySpec("str"),
     "checks_watch_minutes": ConfigKeySpec("int"),
-    "step_directives": ConfigKeySpec("bool"),
+    "guidance": ConfigKeySpec("enum", ALLOWED_GUIDANCE),
     "model_label_flows": ConfigKeySpec("bool"),
     "deep_model_label": ConfigKeySpec("str"),
     "fast_model_label": ConfigKeySpec("str"),
@@ -93,7 +94,6 @@ CONFIG_KEYS: dict[str, ConfigKeySpec] = {
     "auto_plan": ConfigKeySpec("bool"),
     "auto_build": ConfigKeySpec("bool"),
     "hands_off": ConfigKeySpec("bool"),
-    "capable_model": ConfigKeySpec("bool"),
     "early_pr": ConfigKeySpec("bool"),
     "fix_auto_name": ConfigKeySpec("bool"),
     "locked": ConfigKeySpec("bool", needs_update=False),

@@ -23,29 +23,14 @@ A bird's-eye view of every issue: local tracking state (focus / parked / solved)
 
 For a mode other than the overview, read only that mode's file in this skill folder and follow it.
 
-
 **Invoke:** type `iflow status` in chat, or `/iflow-status` from the slash menu (`iflow-status` also works).
-
-
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: economy** — Prioritize speed and token economy over deep reasoning.
-
-In Cursor: use **Auto** or a fast model before invoking this step.
-
-
-
-Keep scope tight to what this step requires.
-
-
-
 
 ### Start
 
-Run `issue-flow agent brief --json` (add the issue number when you were given one, and `-C <path>` for a named repository). It returns the repository, issue, branch state, test command, plan excerpt, and next step. Work in its `project_root` and pass its `repo` as `--repo` to `gh`. On exit 1, ask the user about its `blockers`. If the CLI is missing, say so in one line and use `git` and `gh`.
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Instructions
 

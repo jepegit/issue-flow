@@ -22,30 +22,14 @@ This is **not** the issue-capture step; that is `/iflow-pick`.
 
 **Harness mode.** When the input is `harness`, or the user only wants to scaffold / refresh issue-flow (`issue-flow init` / `update` / `workspace bootstrap`, including from a parent folder of repos), read `harness.md` in this skill folder and follow it instead of the steps below.
 
-
 **Invoke:** type `iflow setup` in chat, or `/iflow-setup` from the slash menu (`iflow-setup` also works).
-
-
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: reasoning** — Prioritize deep thinking and careful trade-offs over speed or token economy.
-
-In Cursor: switch to a thinking-capable model before invoking this step (not Auto-only).
-
-
-
-Keep scope tight to what this step requires.
-
-
-
 
 ### Start
 
-Run `issue-flow agent brief --json` (add the issue number when you were given one, and `-C <path>` for a named repository). It returns the repository, issue, branch state, test command, plan excerpt, and next step. Work in its `project_root` and pass its `repo` as `--repo` to `gh`. On exit 1, ask the user about its `blockers`. If the CLI is missing, say so in one line and use `git` and `gh`.
-
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Input
 

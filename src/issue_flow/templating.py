@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from issue_flow.modes import Mode
 
 _ISSUE_FLOW_VERSION_KEY = "issue-flow-version"
+_BLANK_LINES_RE = re.compile(r"\n[ \t]*\n(?:[ \t]*\n)+")
 _SKILL_TEMPLATE_RE = re.compile(r"^skills/[^/]+/SKILL\.md\.j2$")
 _NOOB_SKILL_RE = re.compile(r"^skills/iflow_([^/]+)/SKILL\.md\.j2$")
 _NOOB_CMD_RE = re.compile(r"^commands/iflow(?:-([^/]+))?\.md\.j2$")
@@ -96,10 +97,15 @@ def render_template(template_name: str, context: dict[str, object]) -> str:
             footer = footer.strip()
             if footer:
                 rendered = rendered.rstrip() + "\n\n" + footer + "\n"
+    if template_name.startswith(("skills/", "rules/")):
+        # Blocks that are switched off leave blank lines behind.
+        rendered = _BLANK_LINES_RE.sub("\n\n", rendered)
     if is_skill_template(template_name):
+        values = dict(context.get("skill_frontmatter") or {})
         version = context.get("issue_flow_version")
         if isinstance(version, str) and version:
-            rendered = stamp_skill_version(rendered, version)
+            values[_ISSUE_FLOW_VERSION_KEY] = version
+        rendered = set_skill_frontmatter(rendered, values)
     return rendered
 
 
@@ -108,29 +114,20 @@ def is_skill_template(template_name: str) -> bool:
     return _SKILL_TEMPLATE_RE.match(template_name.replace("\\", "/")) is not None
 
 
-def stamp_skill_version(content: str, version: str) -> str:
-    """Inject or refresh ``issue-flow-version`` in skill YAML frontmatter."""
-    if not content.startswith("---\n"):
-        return content.rstrip() + f"\n\n<!-- Scaffolded by issue-flow {version} -->\n"
-
+def set_skill_frontmatter(content: str, values: dict[str, str]) -> str:
+    """Add or replace keys in a skill's YAML frontmatter."""
     closing = content.find("\n---\n", 4)
-    if closing == -1:
-        return content.rstrip() + f"\n\n<!-- Scaffolded by issue-flow {version} -->\n"
-
-    frontmatter = content[4:closing]
-    rest = content[closing:]
-    lines = frontmatter.splitlines()
-    stamped = False
-    new_lines: list[str] = []
-    for line in lines:
-        if line.startswith(f"{_ISSUE_FLOW_VERSION_KEY}:"):
-            new_lines.append(f"{_ISSUE_FLOW_VERSION_KEY}: {version}")
-            stamped = True
+    if not content.startswith("---\n") or closing == -1:
+        raise ValueError("skill has no frontmatter block")
+    lines = content[4:closing].splitlines()
+    for key, value in values.items():
+        entry = f"{key}: {value}"
+        at = next((i for i, x in enumerate(lines) if x.startswith(f"{key}:")), None)
+        if at is None:
+            lines.append(entry)
         else:
-            new_lines.append(line)
-    if not stamped:
-        new_lines.append(f"{_ISSUE_FLOW_VERSION_KEY}: {version}")
-    return "---\n" + "\n".join(new_lines) + rest
+            lines[at] = entry
+    return "---\n" + "\n".join(lines) + content[closing:]
 
 
 # ---------------------------------------------------------------------------

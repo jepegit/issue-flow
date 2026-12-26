@@ -15,6 +15,38 @@ exit 1 makes that a clear stop.
 `/iflow` and prints one line. `brief` composes `resolve_payload`, `state_payload`, and
 `preflight_payload`, so the answers stay the same as from the single commands.
 
+## Two levels: `lean` and `guided`
+
+**Decision.** One setting, `guidance`, changes only how much the skills spell out.
+Both levels name the same `issue-flow agent` commands, and the checks are in code
+(`agent verify`, `agent pr-ready`), so a level can never weaken a gate.
+`tests/test_guidance.py` compares the commands in both.
+
+- `lean`: goal, limits, evidence, stop conditions. One issue from pick to close is at
+  most 3,000 words.
+- `guided` (default): numbered steps with a command and an expected result. At most
+  5,000 words, and 900 in one file.
+- **Risk triggers** (`skills/_risk_triggers.md.j2`) are one list, used wherever a step
+  must stop: public interface or data format changes, new dependencies, deletions,
+  security-related code.
+- One template per skill with `{% if guidance == "lean" %}` blocks and shared partials.
+
+**Defaults that need evidence.** `guided` is the default until `evals/` shows that
+`lean` does as well on the models people use. In `lean`, plan approval stops only for
+an open question or a risk trigger.
+
+**Per step.** `[issueflow.step_profiles]` overrides the level for one skill. `model`
+and `effort` become Claude Code frontmatter, only when set: a value the person did not
+choose would silently override their session.
+
+**Alternatives.** A setting named after a model: rejected, it ages with the model. A
+third level: rejected, no evidence for it and one more variant to test. Detecting the
+model: rejected, editors do not report it reliably. Separate template trees: rejected,
+they drift apart.
+
+**Migration.** `issue-flow update` turns `capable_model = true` into
+`guidance = "lean"` and removes `step_directives` and `economy` / `reasoning` profiles.
+
 ## Evaluation
 
 `evals/` measures a skill change on six tasks (see `evals/README.md`). It runs by

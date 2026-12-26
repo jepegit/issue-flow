@@ -9,12 +9,10 @@ disable-model-invocation: true
 
 # issue-flow — close (`/iflow-close`)
 
-Finish and land the focus issue: tests, optional version bump, tracking updates, commit, push, PR. Branch deletion belongs to `/iflow-cleanup`.
+Land the focus issue as a tested, pushed pull request.
 
 {% set iflow_step = "close" %}
 {% include "skills/_invocation_forms.md.j2" %}
-
-{% include "skills/_model_directive.md.j2" %}
 
 {% include "skills/_start.md.j2" %}
 
@@ -22,70 +20,53 @@ Finish and land the focus issue: tests, optional version bump, tracking updates,
 
 | Token | Effect |
 |---|---|
-| `bump` / `patch` / `minor` / `major` / `stable` / `alpha` / `beta` / `rc` / `post` / `dev` | Version bump (step 2). Natural language works too; ask once if unclear; use `major` only when the user names it. |
-| `nohistory` / `skip history` | Skip the changelog trailers (step 3). |
+| `bump` / `patch` / `minor` / `major` / `stable` / `alpha` / `beta` / `rc` / `post` / `dev` | Version bump (step 2). `major` only when the user names it. |
+| `nohistory` / `skip history` | No changelog trailers. |
 | `log "..."` / `note "..."` | Use this text as the changelog bullet. |
-| `stay` / `stay on branch` / `don't switch` | Stay on the issue branch after the PR step. |
-| `draft` | Open or keep a draft PR; skips the `yolo` merge. |
-| `yolo` | Hands-off: decide the changelog without asking, merge the PR, switch back and pull. Used by `/iflow-run yolo`. |
-| `ops` / `nopr` / `no-pr` | No PR. Read `ops.md` in this skill folder and follow it **instead of** the steps below. Cannot combine with `yolo` or `draft`; stop and ask if combined. |
+| `stay` / `stay on branch` / `don't switch` | Stay on the issue branch afterwards. |
+| `draft` | Draft PR, no merge. |
+| `yolo` | Hands-off: no changelog question, merge, switch back, pull. |
+| `ops` / `nopr` / `no-pr` | No-PR close: follow `ops.md` **instead of** the steps below. Stop when combined with `yolo` or `draft`. |
 
-## Side files (read only when the step needs them)
-
-| File | When |
-|---|---|
-| `version.md` | Step 2: a bump was requested, or a `{{ publish_label }}` label is on the issue. |
-| `changelog.md` | Step 3: composing the changelog trailers. |
-| `sync.md` | Step 6: replaying the branch onto the default branch. |
-| `merge.md` | Step 8a: the `yolo` token is present. |
-| `ci.md` | You need to list or wait on CI with `gh`. |
-| `ops.md` | The `ops` / `nopr` / `no-pr` token is present. |
+Side files are in this skill folder. `ci.md` lists `gh` commands for CI.
 
 ## Steps
 
-1. **Sanity check.**{% if ruff_autofix %} If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner first.{% endif %} Run `issue-flow agent verify --json` (the project's tests) and any other checks the repo relies on. Exit 1 blocks the close; `no tests ran` is also a failure.{%- include "skills/_essential_tests_close_sanity.md.j2" -%}{{ " " }}Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `{{ issueflows_dir }}/{{ designs_folder }}/`.{% if suggest_graphify %} After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.{% endif %}{% if "pstack_blast_radius" in included_skills %} For a small diff you do not fully trust, *suggest* the `blast-radius` skill.{% endif %}
+1. **Test.**{% if ruff_autofix %} With ruff in the project, run `ruff check --fix` and `ruff format` first.{% endif %} Run `issue-flow agent verify --json`. Exit 1 blocks the close; so does `no tests ran`. Only the user can agree to skip a failing test.{%- include "skills/_essential_tests_close_sanity.md.j2" -%}{{ " " }}Read the diff for unrelated changes. Record a design decision under `{{ issueflows_dir }}/{{ designs_folder }}/`.{% if "pstack_blast_radius" in included_skills %} For a small diff you do not fully trust, *suggest* the `blast-radius` skill.{% endif %}
 {%- if essential_tests and essential_review in ("close", "both") %}
 
 1a. **Essential tests review.**
 {% include "skills/_essential_tests_review.md.j2" %}
 {%- endif %}
 
-2. **Version bump (optional).** When a bump was requested{% if label_flows %} or the issue carries a `{{ publish_label }}` label{% endif %}, read `version.md` and follow it. Run the bump from the project root after step 1 and before the commit.{% if confirm_version_bump %} Without `yolo`, when no bump was requested and there is no publish label, ask once whether to bump.{% endif %}
+2. **Version bump.** When one was requested{% if label_flows %} or the issue has a `{{ publish_label }}` label{% endif %}, follow `version.md` before the commit.{% if confirm_version_bump %} Without `yolo`, a bump token, or a publish label, ask once whether to bump.{% endif %}
 
-3. **Changelog trailers.** Unless `nohistory`, read `changelog.md` and put `Changelog`, `Changelog-Date`, and `Changelog-Id` trailers at the end of the commit message. **Never edit or stage `{{ history_file }}` on the issue branch.**{% if confirm_changelog_update %} Without `yolo`, show the bullet and confirm once; if declined, stop and offer revise / `nohistory` / abort.{% else %} Write the trailers without a confirm prompt.{% endif %} Do this even when an early draft PR exists. Changelog changes happen only in this step, before the commit.
+3. **Changelog trailers.** Unless `nohistory`, follow `changelog.md`. **Never edit or stage `{{ history_file }}` on the issue branch**: the trailers `Changelog`, `Changelog-Date`, and `Changelog-Id` carry the bullet.
 
-4. **Issue tracking.** Update `issue<N>_status.md` (what is done, what remains). Tick `- [x] Done` only when fully resolved **and** `issue-flow agent verify --check --json` exits 0: tests passed on exactly this code. When it reports `stale` (a version bump, a formatter, a late edit), run `issue-flow agent verify --json` again. Then move the `issue<N>_*` group to `{{ issueflows_dir }}/{{ solved_folder }}/` (done) or `{{ issueflows_dir }}/{{ partly_solved_folder }}/` (not done).
+4. **Issue tracking.** Update `issue<N>_status.md`. Tick `- [x] Done` only when the issue is fully resolved **and** `issue-flow agent verify --check --json` exits 0 (on `stale`, run the tests again). Move the `issue<N>_*` files to `{{ issueflows_dir }}/{{ solved_folder }}/` when done, else to `{{ issueflows_dir }}/{{ partly_solved_folder }}/`.
 
-5. **Commit.** Check `git status`. {% if capable_model %}When a change is outside this issue, stop and name the path. Leave that path unstaged.{% else %}If any change is not relevant to this issue, name it and ask whether to include it.{% endif %} Stage intentionally (include `pyproject.toml` / `uv.lock` after a bump). Write the message in full sentences: what changed and why.
+5. **Commit.** Run `git status`. {% if guidance == "lean" %}Leave a change that is outside this issue unstaged, and name it in the report.{% else %}When a change does not belong to this issue, name it and ask whether to include it.{% endif %} Stage files by name. Say in full sentences what changed and why.
 
-6. **Sync with the default branch.** Run `issue-flow agent sync-branch --json`. It replays the branch onto `origin/<default>` and resolves additive bookkeeping conflicts. On exit 1, report its `notes` and **stop**. Then repeat `issue-flow agent verify --check --json`: when the sync brought in new code the evidence is stale, so run `issue-flow agent verify --json` and stop if it fails. Read `sync.md` for stacked branches or when the CLI is missing.
+6. **Sync.** Run `issue-flow agent sync-branch --json`. On exit 1, report its `notes` and **stop**. Then run `issue-flow agent verify --check --json`; when it reports `stale`, run the tests again and stop if they fail. `sync.md` covers stacked branches.
 
-7. **Push.** Push to `origin`. When step 6 rewrote the branch (`needs_force_push: true`), use `git push --force-with-lease`. Never a bare `--force`; never against the default branch.
+7. **Push** to `origin`. With `needs_force_push: true`, use `git push --force-with-lease`, on the issue branch only.
 
-8. **Pull request.** Always pass `--repo <owner/repo>`.
-   - Run `gh pr list --repo <owner/repo> --head <branch> --state open --json number,url,isDraft` first. Update an existing PR (including an early draft) instead of opening a second one.
-   - Else `gh pr create` (`--draft` with the `draft` token). The body explains the change, how to test it, and links the issue (`Closes #N`).
-   - When the PR is a draft and the user did not pass `draft`, run `gh pr ready <number> --repo <owner/repo>`.
-   - {% if capable_model %}Report a one-shot `gh pr checks <number> --repo <owner/repo>` snapshot and the PR URL. Leave `issue-flow agent pr-ready <number> --watch` in that report for the user.{% else %}Report a one-shot `gh pr checks <number> --repo <owner/repo>` snapshot. Offer `issue-flow agent pr-ready <number> --watch` when the user wants to wait, and run it only when they ask.{% endif %}
-{% include "skills/_gh_body_file.md.j2" %}
+8. **Pull request.** Pass `--repo <owner/repo>` to every call.
+   - Run `gh pr list --repo <owner/repo> --head <branch> --state open --json number,url,isDraft`. Update an open PR instead of creating a second one.
+   - Else `gh pr create` (`--draft` with `draft`): what changed, how to test it, `Closes #N`. {% include "skills/_gh_body_file_short.md.j2" %}
+   - When the PR is a draft without the `draft` token, run `gh pr ready <number> --repo <owner/repo>`.
+   - Report one `gh pr checks <number> --repo <owner/repo>` snapshot. The user can wait with `issue-flow agent pr-ready <number> --watch`.
 {% if "pstack_unslop" in included_skills %}   - *Offer* the `unslop` skill for the PR body (skip under `yolo`).
 {% endif %}
+8a. **Merge (`yolo` only).** Follow `merge.md`. Otherwise merging is the user's decision.
 
-8a. **Merge (`yolo` only).** Read `merge.md` and follow it. Without `yolo`, merging is the user's decision.
+9. **Switch back.**{% if not auto_switchback %} `auto_switchback = false`: stay on the issue branch unless the user asks to switch.{% else %} Unless `stay`, run `issue-flow agent switchback --json`. It switches to the default branch and runs `git pull --ff-only`; in a linked worktree, pull with `-C <home>`. On exit 1, report its notes and the `action` from `issue-flow agent default-sync --json`, and stop.{% endif %}
 
-9. **Switch back.**{% if not auto_switchback %} `auto_switchback = false`: stay on the issue branch unless the user asks to switch.{% else %} Unless `stay` was passed, run `issue-flow agent switchback --json` after the PR step (after the merge with `yolo`). It refuses on a dirty tree, switches home to the default branch, and runs `git pull --ff-only`. In a linked worktree (`in_worktree: true`) it skips the switch; pull from home with `-C <home>`. On exit 1, report its notes and stop.
+9a. **Remove the issue worktree** after a `yolo` merge, when its tree is clean{% if not auto_remove_worktree %} and the user says yes (`auto_remove_worktree = false`){% endif %}: from home, `issue-flow agent worktree-remove <N> -C <home> --json`. Keep the branch.
 
-{% include "skills/_default_sync_recover.md.j2" %}{% endif %}
+10. **Report** the commit, PR URL, check results, merge result, and final branch.{% if auto_cleanup %} `auto_cleanup = true`: once the PR is `MERGED`, follow the `iflow-cleanup` skill, waiting at most {{ checks_watch_minutes }} minutes. The knob acts only after a merge.{% elif remind_cleanup %} Remind the user to run `/iflow-cleanup` once the PR has merged.{% endif %} When `epic_session.md` exists, name `/iflow` for the next epic issue.
 
-9a. **Remove the issue worktree.** {% include "skills/_worktree_close_remove.md.j2" %}
+## Limits
 
-10. **After review.** Without `yolo`, address feedback, push, and merge when approved and checks are green.{% if auto_cleanup %} `auto_cleanup = true`: once the PR is `MERGED`, follow the `iflow-cleanup` skill. If still open after a `gh pr checks --watch --fail-fast` of at most {{ checks_watch_minutes }} minutes, stop and report. The knob acts only after a merge; merging stays with the review step.{% elif remind_cleanup %} Remind the user to run `/iflow-cleanup` once the PR has merged; they run it.{% endif %}
-
-11. **Output.** Commit, push result, PR URL, final branch, worktree removal, merge result (with `yolo`), and the next step. When `epic_session.md` exists, hint `/iflow` for the next epic child.
-
-## Constraints
-
-- Failing tests block the close unless the user explicitly agrees to skip them.
-- Guardrails: never `gh pr merge --admin`, never skip CI, and force-push only the issue branch (`--force-with-lease`).
-- Only additive bookkeeping conflicts are resolved automatically (step 6). Every other conflict stops the flow.
-- The `ops` token closes without a PR.
+- Never `gh pr merge --admin`, never skip CI, and never force-push the default branch.
+- Only `sync-branch` resolves conflicts, and only in bookkeeping files. Any other conflict stops the close.

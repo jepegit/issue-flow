@@ -219,7 +219,8 @@ def test_pick_router_points_at_capture_and_comments(scaffolded: Path) -> None:
     router = (scaffolded / ".cursor" / "skills" / "iflow-pick" / "SKILL.md").read_text(
         encoding="utf-8"
     )
-    assert "read `capture.md` and `comments.md` in this skill folder" in router
+    assert "read `capture.md` in this skill folder" in router
+    assert "read `comments.md` too" in router
 
 
 # --- doctor wiring ----------------------------------------------------------

@@ -17,7 +17,6 @@ from issue_flow.modes import (
     DEFAULT_AUTO_CLEANUP,
     DEFAULT_AUTO_CLOSE,
     DEFAULT_AUTO_PLAN,
-    DEFAULT_CAPABLE_MODEL,
     DEFAULT_HANDS_OFF,
     DEFAULT_CHECKS_WATCH_MINUTES,
     DEFAULT_CONFIRM_CHANGELOG_UPDATE,
@@ -58,7 +57,7 @@ from issue_flow.modes import (
     DEFAULT_REMIND_CLEANUP,
     DEFAULT_RUFF_AUTOFIX,
     DEFAULT_SKILL_LEVEL,
-    DEFAULT_STEP_DIRECTIVES,
+    DEFAULT_GUIDANCE,
     DEFAULT_SUGGEST_GRAPHIFY,
     DEFAULT_TEST_RUNNER,
     DEFAULT_YOLO_LABEL,
@@ -66,6 +65,7 @@ from issue_flow.modes import (
     DEFAULT_PUBLISH_LABEL,
     Mode,
     normalize_essential_review,
+    normalize_guidance,
     normalize_pr_merge_method,
     normalize_cycle_nonyolo,
     normalize_cycle_onfail,
@@ -352,14 +352,22 @@ class Settings:
                 return minutes
         return DEFAULT_CHECKS_WATCH_MINUTES
 
-    def resolve_step_directives(self, project_root: Path) -> bool:
-        """Resolve whether step model directives are baked into lifecycle skills."""
-        persisted = modes_module.read_step_directives(self.config_path(project_root))
+    def resolve_guidance(self, project_root: Path) -> str:
+        """Resolve how much the rendered skills spell out: ``lean`` or ``guided``.
+
+        ``capable_model`` and ``ISSUEFLOW_CAPABLE_MODEL`` (0.8.0) mean ``lean``.
+        """
+        persisted = modes_module.read_guidance(self.config_path(project_root))
         if persisted is not None:
             return persisted
-        return self.user_global_or(
-            "step_directives",
-            _env_flag("ISSUEFLOW_STEP_DIRECTIVES", default=DEFAULT_STEP_DIRECTIVES),
+        capable = self.user_global_or(
+            "capable_model", _env_flag("ISSUEFLOW_CAPABLE_MODEL", default=False)
+        )
+        legacy = modes_module.GUIDANCE_LEAN if capable is True else DEFAULT_GUIDANCE
+        return (
+            normalize_guidance(str(self.user_global_or("guidance", "")))
+            or normalize_guidance(os.getenv("ISSUEFLOW_GUIDANCE"))
+            or legacy
         )
 
     def resolve_model_label_flows(self, project_root: Path) -> bool:
@@ -786,16 +794,6 @@ class Settings:
             "hands_off", _env_flag("ISSUEFLOW_HANDS_OFF", default=DEFAULT_HANDS_OFF)
         )
 
-    def resolve_capable_model(self, project_root: Path) -> bool:
-        """Resolve the Fable-class prompting posture (``issue-flow prep fable``)."""
-        persisted = modes_module.read_capable_model(self.config_path(project_root))
-        if persisted is not None:
-            return persisted
-        return self.user_global_or(
-            "capable_model",
-            _env_flag("ISSUEFLOW_CAPABLE_MODEL", default=DEFAULT_CAPABLE_MODEL),
-        )
-
     def resolve_early_pr(self, project_root: Path) -> bool:
         """Resolve whether ``/iflow-build`` opens a draft PR after the first push."""
         persisted = modes_module.read_early_pr(self.config_path(project_root))
@@ -1010,9 +1008,8 @@ class Settings:
                 else DEFAULT_PUBLISH_LABEL
             ),
             "checks_watch_minutes": checks_watch_minutes,
-            "step_directives": _env_flag(
-                "ISSUEFLOW_STEP_DIRECTIVES", default=DEFAULT_STEP_DIRECTIVES
-            ),
+            "guidance": normalize_guidance(os.getenv("ISSUEFLOW_GUIDANCE"))
+            or DEFAULT_GUIDANCE,
             "model_label_flows": _env_flag(
                 "ISSUEFLOW_MODEL_LABEL_FLOWS", default=DEFAULT_MODEL_LABEL_FLOWS
             ),
@@ -1106,9 +1103,6 @@ class Settings:
             "auto_plan": _env_flag("ISSUEFLOW_AUTO_PLAN", default=DEFAULT_AUTO_PLAN),
             "auto_build": _env_flag("ISSUEFLOW_AUTO_BUILD", default=DEFAULT_AUTO_BUILD),
             "hands_off": _env_flag("ISSUEFLOW_HANDS_OFF", default=DEFAULT_HANDS_OFF),
-            "capable_model": _env_flag(
-                "ISSUEFLOW_CAPABLE_MODEL", default=DEFAULT_CAPABLE_MODEL
-            ),
             "early_pr": _env_flag("ISSUEFLOW_EARLY_PR", default=DEFAULT_EARLY_PR),
             "fix_auto_name": _env_flag(
                 "ISSUEFLOW_FIX_AUTO_NAME", default=DEFAULT_FIX_AUTO_NAME
@@ -1150,7 +1144,7 @@ class Settings:
             "ops_label": self.resolve_ops_label(project_root),
             "publish_label": self.resolve_publish_label(project_root),
             "checks_watch_minutes": self.resolve_checks_watch_minutes(project_root),
-            "step_directives": self.resolve_step_directives(project_root),
+            "guidance": self.resolve_guidance(project_root),
             "model_label_flows": self.resolve_model_label_flows(project_root),
             "deep_model_label": self.resolve_deep_model_label(project_root),
             "fast_model_label": self.resolve_fast_model_label(project_root),
@@ -1185,7 +1179,6 @@ class Settings:
             "auto_plan": self.resolve_auto_plan(project_root),
             "auto_build": self.resolve_auto_build(project_root),
             "hands_off": self.resolve_hands_off(project_root),
-            "capable_model": self.resolve_capable_model(project_root),
             "early_pr": self.resolve_early_pr(project_root),
             "fix_auto_name": self.resolve_fix_auto_name(project_root),
             "locked": self.resolve_locked(project_root),
@@ -1266,7 +1259,7 @@ class Settings:
             "ops_label": self.resolve_ops_label(project_root),
             "publish_label": self.resolve_publish_label(project_root),
             "checks_watch_minutes": self.resolve_checks_watch_minutes(project_root),
-            "step_directives": self.resolve_step_directives(project_root),
+            "guidance": self.resolve_guidance(project_root),
             "model_label_flows": self.resolve_model_label_flows(project_root),
             "deep_model_label": self.resolve_deep_model_label(project_root),
             "fast_model_label": self.resolve_fast_model_label(project_root),
@@ -1298,7 +1291,6 @@ class Settings:
             "auto_plan": self.resolve_auto_plan(project_root),
             "auto_build": self.resolve_auto_build(project_root),
             "hands_off": self.resolve_hands_off(project_root),
-            "capable_model": self.resolve_capable_model(project_root),
             "early_pr": self.resolve_early_pr(project_root),
             "fix_auto_name": self.resolve_fix_auto_name(project_root),
             "confirm_changelog_update": self.resolve_confirm_changelog_update(
