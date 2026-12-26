@@ -29,7 +29,7 @@ from rich.markup import escape
 
 import issue_flow.console_io as console_io
 from issue_flow.editors import EDITORS
-from issue_flow.modes import GUIDANCE_LEAN
+from issue_flow.modes import GUIDANCE_GUIDED, GUIDANCE_LEAN
 from issue_flow.skill_ownership import (
     foreign_skill_reason,
     load_stamp_hashes,
@@ -74,16 +74,23 @@ def _migrate_guidance(section: Any) -> list[str]:
     changes: list[str] = []
     capable = section.pop("capable_model", None)
     if capable is not None:
-        if capable is True and "guidance" not in section:
-            section["guidance"] = GUIDANCE_LEAN
-            changes.append('capable_model = true -> guidance = "lean"')
+        if isinstance(capable, bool) and "guidance" not in section:
+            # An explicit false is kept too, so that no older user-wide setting wins.
+            level = GUIDANCE_LEAN if capable else GUIDANCE_GUIDED
+            section["guidance"] = level
+            changes.append(f'capable_model = {str(capable).lower()} -> guidance = "{level}"')
         else:
             changes.append("removed capable_model")
     if section.pop("step_directives", None) is not None:
         changes.append("removed step_directives")
     profiles = section.get("step_profiles")
     if isinstance(profiles, dict):
-        for stem in [s for s, value in profiles.items() if value in RETIRED_PROFILES]:
+        retired = [
+            stem
+            for stem, value in profiles.items()
+            if isinstance(value, str) and value in RETIRED_PROFILES
+        ]
+        for stem in retired:
             changes.append(f"removed [issueflow.step_profiles].{stem}")
             del profiles[stem]
         if not profiles:

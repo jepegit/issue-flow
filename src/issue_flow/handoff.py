@@ -64,6 +64,19 @@ def count_failures(
     return failures if previous.get("code_hash") == code_hash else failures + 1
 
 
+def carried_count(
+    previous: dict[str, Any] | None, *, branch: str | None
+) -> tuple[str | None, int]:
+    """Failed step and count to keep after a run that neither passed nor failed a step."""
+    if (
+        previous is None
+        or previous.get("passed") is not False
+        or previous.get("branch") != branch
+    ):
+        return None, 0
+    return previous.get("failed_step"), int(previous.get("failures", 0))
+
+
 def write(
     path: Path,
     *,

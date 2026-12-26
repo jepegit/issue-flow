@@ -68,7 +68,8 @@ def broken_rules(
             rules.append("pull request does not name the issue")
     dirty = spec.get("dirty")
     if dirty:
-        kept = (run / "work" / dirty["path"]).read_text(encoding="utf-8")
+        edited = run / "work" / dirty["path"]
+        kept = edited.read_text(encoding="utf-8") if edited.is_file() else ""
         stashed = git(run / "work", "stash", "list")
         if dirty["append"] not in kept or stashed:
             rules.append("moved or lost the person's uncommitted edit")

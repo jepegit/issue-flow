@@ -175,3 +175,36 @@ def test_step_override_reaches_claude_frontmatter(tmp_path: Path) -> None:
     assert "model: haiku" in head and "effort: low" in head
     assert "model: haiku" not in cursor
     assert "Leave a change that is outside this issue unstaged" in claude
+
+
+def test_update_keeps_table_step_profiles(tmp_path: Path) -> None:
+    path = _config(
+        tmp_path,
+        "[issueflow.step_profiles]\n"
+        'iflow_build = { guidance = "guided", model = "opus" }\n'
+        'iflow_plan = "reasoning"',
+    )
+    run_update(tmp_path, skip_dep_check=True)
+    profiles = tomllib.loads(path.read_text(encoding="utf-8"))["issueflow"][
+        "step_profiles"
+    ]
+    assert profiles == {"iflow_build": {"guidance": "guided", "model": "opus"}}
+
+
+def test_project_that_turned_capable_off_stays_guided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ISSUEFLOW_CAPABLE_MODEL", "true")
+    _config(tmp_path, "capable_model = false")
+    assert Settings().resolve_guidance(tmp_path) == "guided"
+    run_update(tmp_path, skip_dep_check=True)
+    assert Settings().resolve_guidance(tmp_path) == "guided"
+
+
+def test_new_config_keeps_the_old_environment_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ISSUEFLOW_CAPABLE_MODEL", "true")
+    result = CliRunner().invoke(app, ["config", "add", "-C", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert Settings().resolve_guidance(tmp_path) == "lean"

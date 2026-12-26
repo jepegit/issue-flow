@@ -121,3 +121,20 @@ def test_another_branch_or_step_starts_a_new_count() -> None:
     assert count() == 2
     assert count(branch="8-b") == 1
     assert count(step="changed tests") == 1
+
+
+def test_a_run_that_changed_files_does_not_reset_the_count(work: Path) -> None:
+    _attempt(work, 1)
+    assert _run(work, "verify")["failures"] == 1
+
+    test_file = work / "test_value.py"
+    test_file.write_text(
+        "from pathlib import Path\n\n\ndef test_value():\n"
+        "    Path('written_by_test.txt').write_text('x')\n",
+        encoding="utf-8",
+    )
+    inconclusive = _run(work, "verify")
+    assert inconclusive["state"] != "passed"
+
+    _attempt(work, 2)
+    assert _run(work, "verify")["failures"] == 2

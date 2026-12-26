@@ -692,8 +692,8 @@ def normalize_guidance(value: str | None) -> str | None:
 def read_guidance(cfg_path: Path) -> str | None:
     """Return persisted ``[issueflow].guidance``, or ``None`` if unset/invalid.
 
-    ``capable_model = true`` (0.8.0) still means ``lean`` until ``update``
-    rewrites the file.
+    Until ``update`` rewrites the file, ``capable_model`` (0.8.0) still counts:
+    ``true`` means ``lean`` and an explicit ``false`` means ``guided``.
     """
     if not cfg_path.is_file():
         return None
@@ -702,7 +702,10 @@ def read_guidance(cfg_path: Path) -> str | None:
         return None
     if "guidance" in section:
         return normalize_guidance(str(section["guidance"]))
-    return GUIDANCE_LEAN if section.get("capable_model") is True else None
+    capable = section.get("capable_model")
+    if isinstance(capable, bool):
+        return GUIDANCE_LEAN if capable else GUIDANCE_GUIDED
+    return None
 
 
 def normalize_essential_review(value: str | None) -> str | None:

@@ -1009,7 +1009,11 @@ class Settings:
             ),
             "checks_watch_minutes": checks_watch_minutes,
             "guidance": normalize_guidance(os.getenv("ISSUEFLOW_GUIDANCE"))
-            or DEFAULT_GUIDANCE,
+            or (
+                modes_module.GUIDANCE_LEAN
+                if _env_flag("ISSUEFLOW_CAPABLE_MODEL", default=False)
+                else DEFAULT_GUIDANCE
+            ),
             "model_label_flows": _env_flag(
                 "ISSUEFLOW_MODEL_LABEL_FLOWS", default=DEFAULT_MODEL_LABEL_FLOWS
             ),
