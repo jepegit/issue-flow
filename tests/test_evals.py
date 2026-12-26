@@ -60,8 +60,13 @@ def test_reference_solution_passes_and_untouched_code_fails(
     _finish(run, info)
     assert score(run)["passed"] is False
 
+    # copy, not the default copy2: with the old modification time and an equal file
+    # size, git can take the solution for the unchanged file.
     shutil.copytree(
-        EVALS / "tasks" / task / "solution", run / "work", dirs_exist_ok=True
+        EVALS / "tasks" / task / "solution",
+        run / "work",
+        copy_function=shutil.copy,
+        dirs_exist_ok=True,
     )
     _sh(run, "git", "commit", "-m", "Solve", "src", "tests", "README.md")
     _sh(run, "git", "push")
