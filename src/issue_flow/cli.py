@@ -907,6 +907,11 @@ def agent_verify(
     full: bool = typer.Option(
         False, "--full", help="Run the full suite even when essential_tests is on."
     ),
+    check: bool = typer.Option(
+        False,
+        "--check",
+        help="Run nothing; report whether the last run covers the current code.",
+    ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit a machine-readable JSON object."
     ),
@@ -917,9 +922,17 @@ def agent_verify(
     the branch changed; otherwise the full suite. The command comes from
     ``test_command`` (empty = detect). Exit 0 only when tests ran and passed:
     a run that collects no tests is a failure.
-    """
-    from issue_flow.agent import run_verify
 
+    Each run records evidence (commit, hash of the code, commands, counts, time)
+    in the worktree's git folder. ``--check`` exits 0 only when that evidence
+    passed on exactly the current code; any later code edit makes it stale.
+    """
+    from issue_flow.agent import run_verify, run_verify_check
+
+    if check:
+        raise typer.Exit(
+            code=run_verify_check(project_dir, _console, as_json=json_output)
+        )
     raise typer.Exit(
         code=run_verify(project_dir, _console, full=full, as_json=json_output)
     )

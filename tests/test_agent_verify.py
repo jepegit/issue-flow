@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from issue_flow import gitutils, verify
+from issue_flow import evidence, gitutils, verify
 from issue_flow.cli import app
 
 pytestmark = pytest.mark.skipif(
@@ -148,3 +148,94 @@ def test_detects_uv_and_poetry(tmp_path: Path) -> None:
     (tmp_path / "poetry.lock").touch()
     assert verify.detect_test_command(tmp_path, "") == ["poetry", "run", "pytest"]
     assert verify.detect_test_command(tmp_path, "npm test") == ["npm", "test"]
+
+
+def test_evidence_records_what_was_tested(work: Path) -> None:
+    assert _verify(work, "--check")[1]["state"] == "missing"
+    status_before = _git(work, "status", "--porcelain")
+
+    assert _verify(work)[0] == 0
+    exit_code, payload = _verify(work, "--check")
+
+    assert exit_code == 0
+    assert payload["state"] == "fresh"
+    record = payload["evidence"]
+    assert record["commit"] == _git(work, "rev-parse", "HEAD")
+    assert record["branch"] == "7-feature"
+    assert record["steps"][0]["exit_code"] == 0
+    assert record["steps"][0]["counts"] == {"passed": 1}
+    assert record["time"]
+    assert _git(work, "status", "--porcelain") == status_before
+
+
+def test_any_later_code_edit_makes_evidence_stale(work: Path) -> None:
+    _verify(work)
+    original = (work / "module.py").read_text(encoding="utf-8")
+
+    (work / "module.py").write_text("VALUE = 2\n", encoding="utf-8")
+    exit_code, payload = _verify(work, "--check")
+    assert (exit_code, payload["state"]) == (1, "stale")
+
+    (work / "module.py").write_text(original, encoding="utf-8")
+    assert _verify(work, "--check")[0] == 0
+
+    (work / "untracked.py").write_text("NEW = 1\n", encoding="utf-8")
+    assert _verify(work, "--check")[1]["state"] == "stale"
+
+
+def test_commit_and_tracking_files_keep_evidence_fresh(work: Path) -> None:
+    (work / "module.py").write_text("VALUE = 2\n", encoding="utf-8")
+    assert _verify(work)[0] == 0
+    (work / ".issueflows" / "issue7_status.md").write_text("- [x] Done\n")
+    _git(work, "add", ".")
+    _git(work, "commit", "-m", "Finish")
+
+    assert _verify(work, "--check")[1]["state"] == "fresh"
+
+
+def test_failed_run_replaces_earlier_passing_evidence(work: Path) -> None:
+    assert _verify(work)[0] == 0
+    (work / "tests" / "test_new.py").write_text(FAILING, encoding="utf-8")
+    assert _verify(work)[0] == 1
+
+    exit_code, payload = _verify(work, "--check")
+    assert (exit_code, payload["state"]) == (1, "failed")
+
+
+def test_files_written_by_the_tests_invalidate_the_run(work: Path) -> None:
+    (work / "tests" / "test_new.py").write_text(
+        "def test_writes():\n    open('module.py', 'a').write('X = 1\\n')\n",
+        encoding="utf-8",
+    )
+    exit_code, payload = _verify(work)
+
+    assert exit_code == 1
+    assert any("files changed while the tests ran" in n for n in payload["notes"])
+
+
+def test_worktrees_have_separate_evidence(work: Path) -> None:
+    assert _verify(work)[0] == 0
+    other = work.parent / "work-8"
+    _git(work, "worktree", "add", "-b", "8-other", str(other))
+
+    assert _verify(other, "--check")[1]["state"] == "missing"
+
+
+def test_commit_hash_ignores_uncommitted_changes(work: Path) -> None:
+    ignore = [".issueflows"]
+    committed = evidence.code_hash(work, ignore=ignore, ref="HEAD")
+    assert committed == evidence.code_hash(work, ignore=ignore)
+
+    (work / "module.py").write_text("VALUE = 2\n", encoding="utf-8")
+    assert evidence.code_hash(work, ignore=ignore, ref="HEAD") == committed
+    assert evidence.code_hash(work, ignore=ignore) != committed
+
+
+def test_same_size_edit_right_after_a_commit_changes_the_hash(work: Path) -> None:
+    """Git's "racy" case: same size and nearly the same time as the index."""
+    ignore = [".issueflows"]
+    for value in range(1, 9):
+        before = evidence.code_hash(work, ignore=ignore)
+        (work / "module.py").write_text(f"VALUE = {value + 1}\n", encoding="utf-8")
+        assert evidence.code_hash(work, ignore=ignore) != before
+        _git(work, "commit", "-am", f"Value {value + 1}")

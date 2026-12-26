@@ -18,11 +18,13 @@ and notes the gap — mirroring the scaffolded ``/iflow-status`` contract.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import time
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -32,6 +34,7 @@ from rich.markup import escape
 
 from issue_flow import (
     epic_session,
+    evidence,
     gitutils,
     history,
     modes,
@@ -1586,11 +1589,44 @@ def _changed_test_targets(project_root: Path) -> list[str] | None:
     return targets
 
 
+def _evidence_ignore(project_root: Path, settings: Settings) -> list[str]:
+    """Repo-relative folders whose changes do not make test evidence stale."""
+    root = gitutils.repo_root(project_root)
+    folders = [settings.issueflows_dir, "graphify-out"]
+    if root is None:
+        return folders
+    prefix = Path(os.path.relpath(project_root.resolve(), root.resolve()))
+    return [(prefix / folder).as_posix() for folder in folders]
+
+
+def run_verify_check(project_root: Path, console: Console, *, as_json: bool) -> int:
+    """Exit 0 only when the last test run passed on exactly the current code."""
+    settings = Settings()
+    result = evidence.check(
+        project_root, ignore=_evidence_ignore(project_root, settings)
+    )
+    payload: dict[str, Any] = {
+        "state": result.state,
+        "steps": (result.record or {}).get("steps", []),
+        "evidence": result.record,
+        "notes": [result.reason],
+    }
+    if as_json:
+        _emit_json(console, payload)
+    else:
+        _render_verify_text(console, payload)
+    return 0 if result.ok else 1
+
+
 def run_verify(
     project_root: Path, console: Console, *, full: bool, as_json: bool
 ) -> int:
-    """Run the local test gate. Exit 0 only when tests ran and all passed."""
+    """Run the local test gate and record evidence of what was tested.
+
+    Exit 0 only when tests ran and all passed.
+    """
     settings = Settings()
+    ignore = _evidence_ignore(project_root, settings)
     notes: list[str] = []
     payload: dict[str, Any] = {"state": "failed", "steps": [], "notes": notes}
 
@@ -1621,10 +1657,34 @@ def run_verify(
         elif not verify.is_pytest_command(argv):
             notes.append("test_command is not pytest; running it unchanged")
     steps = verify.plan_steps(argv, essential_marker=marker, changed_targets=changed)
+    hash_before = evidence.code_hash(project_root, ignore=ignore)
     results = verify.run_steps(steps, project_root)
     payload["steps"] = [asdict(result) for result in results]
-    if all(result.ok for result in results):
+    passed = all(result.ok for result in results)
+    if evidence.code_hash(project_root, ignore=ignore) != hash_before:
+        passed = False
+        notes.append(
+            "files changed while the tests ran, so the result does not describe one "
+            "version of the code; ignore or commit what the tests write, then rerun"
+        )
+    if passed:
         payload["state"] = "passed"
+    saved = hash_before is not None and evidence.save(
+        project_root,
+        {
+            "passed": passed,
+            "code_hash": hash_before,
+            "commit": gitutils.head_sha(project_root),
+            "branch": gitutils.current_branch(project_root),
+            "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "steps": [
+                {key: value for key, value in step.items() if key != "output_tail"}
+                for step in payload["steps"]
+            ],
+        },
+    )
+    if not saved:
+        notes.append("no evidence recorded: this is not a usable git repository")
     return emit()
 
 
@@ -1637,7 +1697,7 @@ def _render_verify_text(console: Console, payload: dict[str, Any]) -> None:
         detail = step["problem"] or counts or "ok"
         console.print(f"  {step['label']}: {escape(detail)} ({step['seconds']}s)")
         console.print(f"    [dim]{escape(step['command'])}[/dim]")
-        if step["problem"] and step["output_tail"]:
+        if step["problem"] and step.get("output_tail"):
             console.print(escape(step["output_tail"]), highlight=False)
     for note in payload["notes"]:
         console.print(f"  [dim]{escape(str(note))}[/dim]")

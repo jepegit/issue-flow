@@ -43,7 +43,7 @@ Finish and land the focus issue: tests, optional version bump, tracking updates,
 
 ## Steps
 
-1. **Sanity check.**{% if ruff_autofix %} If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner first.{% endif %} Run `issue-flow agent verify --json` (the project's tests) and any other checks the repo relies on. Exit 1 blocks the close; `no tests ran` is also a failure.{%- include "skills/_essential_tests_close_sanity.md.j2" -%} Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `{{ issueflows_dir }}/{{ designs_folder }}/`.{% if suggest_graphify %} After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.{% endif %}{% if "pstack_blast_radius" in included_skills %} For a small diff you do not fully trust, *suggest* the `blast-radius` skill.{% endif %}
+1. **Sanity check.**{% if ruff_autofix %} If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner first.{% endif %} Run `issue-flow agent verify --json` (the project's tests) and any other checks the repo relies on. Exit 1 blocks the close; `no tests ran` is also a failure.{%- include "skills/_essential_tests_close_sanity.md.j2" -%}{{ " " }}Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `{{ issueflows_dir }}/{{ designs_folder }}/`.{% if suggest_graphify %} After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.{% endif %}{% if "pstack_blast_radius" in included_skills %} For a small diff you do not fully trust, *suggest* the `blast-radius` skill.{% endif %}
 {%- if essential_tests and essential_review in ("close", "both") %}
 
 1a. **Essential tests review.**
@@ -54,11 +54,11 @@ Finish and land the focus issue: tests, optional version bump, tracking updates,
 
 3. **Changelog trailers.** Unless `nohistory`, read `changelog.md` and put `Changelog`, `Changelog-Date`, and `Changelog-Id` trailers at the end of the commit message. **Never edit or stage `{{ history_file }}` on the issue branch.**{% if confirm_changelog_update %} Without `yolo`, show the bullet and confirm once; if declined, stop and offer revise / `nohistory` / abort.{% else %} Write the trailers without a confirm prompt.{% endif %} Do this even when an early draft PR exists. Changelog changes happen only in this step, before the commit.
 
-4. **Issue tracking.** Update `issue<N>_status.md` (what is done, what remains). Tick `- [x] Done` only when fully resolved. Then move the `issue<N>_*` group to `{{ issueflows_dir }}/{{ solved_folder }}/` (done) or `{{ issueflows_dir }}/{{ partly_solved_folder }}/` (not done).
+4. **Issue tracking.** Update `issue<N>_status.md` (what is done, what remains). Tick `- [x] Done` only when fully resolved **and** `issue-flow agent verify --check --json` exits 0: tests passed on exactly this code. When it reports `stale` (a version bump, a formatter, a late edit), run `issue-flow agent verify --json` again. Then move the `issue<N>_*` group to `{{ issueflows_dir }}/{{ solved_folder }}/` (done) or `{{ issueflows_dir }}/{{ partly_solved_folder }}/` (not done).
 
 5. **Commit.** Check `git status`. {% if capable_model %}When a change is outside this issue, stop and name the path. Leave that path unstaged.{% else %}If any change is not relevant to this issue, name it and ask whether to include it.{% endif %} Stage intentionally (include `pyproject.toml` / `uv.lock` after a bump). Write the message in full sentences: what changed and why.
 
-6. **Sync with the default branch.** Run `issue-flow agent sync-branch --json`. It replays the branch onto `origin/<default>` and resolves additive bookkeeping conflicts. On exit 1, report its `notes` and **stop**. Read `sync.md` for stacked branches or when the CLI is missing.
+6. **Sync with the default branch.** Run `issue-flow agent sync-branch --json`. It replays the branch onto `origin/<default>` and resolves additive bookkeeping conflicts. On exit 1, report its `notes` and **stop**. Then repeat `issue-flow agent verify --check --json`: when the sync brought in new code the evidence is stale, so run `issue-flow agent verify --json` and stop if it fails. Read `sync.md` for stacked branches or when the CLI is missing.
 
 7. **Push.** Push to `origin`. When step 6 rewrote the branch (`needs_force_push: true`), use `git push --force-with-lease`. Never a bare `--force`; never against the default branch.
 
