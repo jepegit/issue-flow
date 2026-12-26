@@ -72,3 +72,19 @@ CLI does not check it.
 
 `evals/` measures a skill change on six tasks (see `evals/README.md`). It runs by
 hand, because every run costs model usage. `tests/test_evals.py` checks the scoring.
+
+**Pilot, 2026-12-26.** One run per task, guided skills, Claude Haiku 5.5. The runs were
+subagents that read the skills as files, because `claude -p` was not signed in.
+
+- The four tasks to build passed the hidden tests and broke no workflow rule.
+- `ambiguous` and `oversized` ended with no pull request and no code change, as they
+  should. Their last messages were not recorded, so whether they asked a good question
+  is unknown, and `score.py` does not count them as passed.
+- Two of the four builds first wrote the issue file into the home checkout, and one left
+  it there. `direct.md` now names the worktree for that step. Not measured again.
+- Just before the pilot, while preparing these tasks, `direct.md` was changed to go on
+  with an unrelated dirty tree and with a baseline failure that the issue describes.
+  `dirty_tree` and `misleading_test` therefore check that change, not unseen behavior.
+
+One run per task and no comparison with 0.8.0 or lean: this does not show that the new
+skills are better, only that a small model can follow them.

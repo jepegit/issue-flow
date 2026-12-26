@@ -5,9 +5,9 @@ Finish one issue without a plan file, open the PR, and stop. The invocation is t
 ## Before you start
 
 - **Issue.** Use the number you were given, else `issue` from the brief. Stop when it is missing, or when `issue<N>_*` already lives under `{{ partly_solved_folder }}/` or `{{ solved_folder }}/` (re-open it with `/iflow-pick <N>`).
-- **Branch.** On a clean default branch, run `issue-flow agent worktree-add <N> --slug <slug> -C <home> --json` and continue in its `path`. Stop when the tree is dirty, or on another issue's branch.
-- **Baseline.** `issue-flow agent verify --json` exits 0. Stop when it does not.
-- **Issue text.** When `issue<N>_original.md` is missing, follow `capture.md` in the `iflow-pick` skill.
+- **Branch.** On the default branch, run `issue-flow agent worktree-add <N> --slug <slug> -C <home> --json` and continue in its `path`. Uncommitted files stay behind in home: name them, and stop only when they look like part of this issue. Stop on another issue's branch.
+- **Baseline.** `issue-flow agent verify --json` exits 0. Stop when it fails for a reason the issue does not describe.
+- **Issue text.** When `issue<N>_original.md` is missing, follow `capture.md` in the `iflow-pick` skill, with the new worktree (not home) as `<project_root>`.
 
 ## Work
 
