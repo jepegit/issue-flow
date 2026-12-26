@@ -142,12 +142,12 @@ Under `.issueflows/`:
 - `04-designs-and-guides/` — durable design docs; `this-project.md` is the project brief.
 - `05-epics/` — staged epic plans (`epic<N>_plan.md`).
 
-- Keep `issue<N>_status.md` current (done, remaining work) with one checkbox: `- [x] Done` when fully resolved, `- [ ] Done` otherwise. Other steps route files by it.
+- Keep `issue<N>_status.md` current with one checkbox: `- [x] Done` when fully resolved, `- [ ] Done` otherwise. Other steps route files by it.
 - Before planning or building, read `04-designs-and-guides/this-project.md` and the design docs that match. Record design decisions there (context, decision, alternatives, issue link).
 
 ## Commands
 
-Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step>`). A message that **starts with** one of these forms invokes that skill with the rest as its arguments; plain `iflow` runs the dispatcher. Mid-sentence mentions are not invocations.
+Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step>`). A message that **starts with** one of these forms invokes that skill with the rest as its arguments; plain `iflow` runs the dispatcher. Mentions mid-sentence do not count.
 
 | Command | Purpose |
 |---|---|

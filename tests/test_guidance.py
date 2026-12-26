@@ -120,6 +120,15 @@ def test_command_saves_the_level_and_renders(tmp_path: Path) -> None:
     assert runner.invoke(app, ["guidance", "brief", *args]).exit_code == 2
 
 
+def test_command_renders_the_editors_the_project_uses(tmp_path: Path) -> None:
+    run_init(tmp_path, editors=["claude"])
+    args = ["-C", str(tmp_path), "--skip-dep-check"]
+    assert CliRunner().invoke(app, ["guidance", "lean", *args]).exit_code == 0
+    build = tmp_path / ".claude/skills/iflow-build/SKILL.md"
+    assert "## Evidence" in build.read_text(encoding="utf-8")
+    assert not (tmp_path / ".cursor").exists()
+
+
 def test_prep_is_an_alias(tmp_path: Path) -> None:
     runner = CliRunner()
     args = ["-C", str(tmp_path), "--skip-dep-check"]

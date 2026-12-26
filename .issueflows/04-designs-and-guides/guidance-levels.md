@@ -47,6 +47,27 @@ they drift apart.
 **Migration.** `issue-flow update` turns `capable_model = true` into
 `guidance = "lean"` and removes `step_directives` and `economy` / `reasoning` profiles.
 
+## Handoff after two failed runs
+
+**Decision.** `agent verify` counts failed runs of one step on one branch. The second
+one writes `issue<N>_handoff.md` and the skills say stop. `handoff.py` owns the file.
+
+- Running the same code again does not count, and a pass resets the count.
+- Writing the handoff also resets the count, so the next session gets two attempts.
+- The evidence block is replaced on a later handoff; the agent's notes stay.
+- `agent brief` reports only an open handoff.
+
+**Why in the CLI.** An agent that is stuck is the worst judge of whether it is stuck.
+Two is a choice, not a measured value. An expected failure (a test written first) is
+best run with the test runner directly, so that it does not count.
+
+## Independent epic review
+
+`/iflow-run auto` step 9 reviews in a fresh context and records `reviewed_commit` and,
+when no fresh context was possible, `review_context: same session`. The epoch gate goes
+back to the review when code merged after that commit. This is instruction text: the
+CLI does not check it.
+
 ## Evaluation
 
 `evals/` measures a skill change on six tasks (see `evals/README.md`). It runs by

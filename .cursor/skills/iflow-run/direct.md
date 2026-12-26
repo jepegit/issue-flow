@@ -19,6 +19,7 @@ Finish one issue without a plan file, open the PR, and stop. The invocation is t
 
 ## Stop and report
 
+- `verify` returns a `handoff` file: two failed runs of one step. Add what you tried to it; a new session continues from it.
 - The tests or `issue-flow agent sync-branch` fail and the cause is outside this issue, or a conflict in product code remains.
 - The issue leaves out a decision that changes the result, or needs a risky change it does not name: a public interface or data format change, a new dependency, a deletion, or security-related code.
 - A step would delete a branch, rewrite the default branch, or force-push outside `/iflow-close`'s sync.

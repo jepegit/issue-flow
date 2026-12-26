@@ -350,6 +350,13 @@ def test_run_router_and_modes(loud_context: dict[str, object]) -> None:
     assert "test-registry.md" in essential
 
 
+def test_epic_review_is_independent_of_the_work(loud_context: dict[str, object]) -> None:
+    auto = render_template("skills/iflow_run/auto.md.j2", loud_context)
+    assert "Review in a fresh context" in auto
+    assert "Leave out the history of the work" in auto
+    assert "when PRs of this stage merged after `reviewed_commit`" in auto
+
+
 def test_issue_router_sends_epic_text_to_anchor_creation(
     loud_context: dict[str, object],
 ) -> None:

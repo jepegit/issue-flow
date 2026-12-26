@@ -40,5 +40,6 @@ With no input, ask which mode (and which issue or queue) the user means.
 
 - Never run on a dirty tree with unrelated changes, and never start on a failing test baseline.
 - Branch deletion and `/iflow-cleanup` wait for the user (except the narrowed `drive` cleanup described in `drive.md`).
+- When `issue-flow agent verify` returns a `handoff` file, add what you tried to it and stop. A new session continues from it.
 - Stop on the first condition that needs a human: unfixable failure, refused merge, non-fast-forward pull, an ambiguous spec, a yolo issue that is not actually small, or anything outside the confirmed scope.
 - `yolo`, `cycle`, `auto`, and `drive` leave the repo clean on the default branch when stopping. `direct` stops on the issue branch with the PR open.

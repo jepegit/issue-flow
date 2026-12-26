@@ -78,7 +78,7 @@ Marker: `@pytest.mark.essential`. Contract:
 
 9a. **Remove the issue worktree** after a `yolo` merge, when its tree is clean: from home, `issue-flow agent worktree-remove <N> -C <home> --json`. Keep the branch.
 
-10. **Report** the commit, PR URL, check results, merge result, and final branch. Remind the user to run `/iflow-cleanup` once the PR has merged. When `epic_session.md` exists, name `/iflow` for the next epic issue.
+10. **Report** the PR URL, check results, merge result, and final branch. Remind the user to run `/iflow-cleanup` once the PR has merged. When `epic_session.md` exists, name `/iflow` for the next epic issue.
 
 ## Limits
 

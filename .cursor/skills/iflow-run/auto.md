@@ -81,12 +81,19 @@ Prefer `gh issue reopen <M>` (+ comment) when a stage issue still owns the gap; 
 
 9. **Adversarial procedure** (after cycle, or via `review`):
 
-   a. Gather evidence (read-only first): stage issues + states from
-      `epic-status`; merged PR titles/bodies via `gh pr list` /
-      `gh pr view --repo <owner/repo>` for those issues; epic `## Goal` /
-      Constraints and stage Goal / paragraph from `epic<N>_plan.md`.
-   b. Apply the **review criteria** table above (stage goal, epic progress,
-      spec honesty, blast radius).
+   a. **Collect the evidence** (read-only): stage issues and states from
+      `epic-status`; their merged PRs via `gh pr list` / `gh pr view --repo
+      <owner/repo>`; the epic `## Goal` / Constraints and the stage Goal from
+      `epic<N>_plan.md`. Run `git fetch`, note the commit of `origin/<default>`
+      as `reviewed_commit`, and run the tests on it.
+   b. **Review in a fresh context.** The session that did the work must not judge
+      it: start a subagent, or ask the user for a new session. Give it the issue
+      specs, the goals, the review criteria table above, the diff of the stage's
+      PRs, and the test result. Leave out the history of the work and your own
+      opinion. Ask for each finding with its evidence (file and line, or a
+      command and its output), and for the commit it read. When neither is
+      possible, review it yourself and record `review_context: same session`.
+      Record `reviewed_commit` in `auto_status.md`.
    c. If **clear**: set `last_outcome: adversarial_clear` and a short findings
       summary in `auto_status.md`. Proceed to **Next-epoch gate** (step 11).
    d. If **gaps**: for each finding, prefer `gh issue reopen <M> --repo
@@ -140,8 +147,10 @@ Bash accepts the same `--body-file` / `-F` flags. Use that pattern for every mul
     work, or budget **accept**):
 
     a. Re-run `issue-flow agent epic-status <N> --json`. Stage `k` is clear
-       only when that stage's `done` is true **and** no open inter-epoch
-       blocker numbers remain in `auto_status.md` findings.
+       only when that stage's `done` is true, no open inter-epoch blocker
+       numbers remain in `auto_status.md` findings, **and** the last review read
+       the current code: when PRs of this stage merged after `reviewed_commit`,
+       go back to step 9.
     b. If **not** clear: set `last_outcome: epoch_gated`, list open numbers /
        blockers, stay on stage `k`, go to step 12.
     c. If clear and a later unfinished published stage exists: under the same

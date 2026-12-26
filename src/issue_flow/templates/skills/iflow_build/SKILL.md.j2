@@ -22,9 +22,9 @@ Implement the plan for the focus issue. The result is code whose tests pass and 
 
 - **Need a plan.** `issue<N>_plan.md` sets the scope. Without one, follow `/iflow-plan` first, or go on without it when the user says so and note that in the status file.
 - **Branch.** On the default branch, or on a stale branch (`stale_branch`), create or switch to `<N>-<slug>` before editing.
-- **Tidy.** Run `issue-flow agent sweep --except <N>`. It archives other issues' files.
+- **Tidy.** `issue-flow agent sweep --except <N>` archives other issues' files.
 - **Status file.** Keep `{{ current }}/issue<N>_status.md` current: `- [ ] Done`, what is done, what remains, and decisions you made.
-- **Implement** the smallest change that meets every acceptance criterion, in the style of the code around it. Use the project's own runner. Read **`### Prior art`** in the plan before you write a new module. Save a reusable helper in `{{ issueflows_dir }}/{{ tools_folder }}/` and list it in its `README.md`.
+- **Implement** the smallest change that meets every acceptance criterion, in the style of the code around it. Read **`### Prior art`** in the plan before you write a new module. Save a reusable helper in `{{ issueflows_dir }}/{{ tools_folder }}/` and list it in its `README.md`.
 
 ## Evidence
 
@@ -35,6 +35,7 @@ Implement the plan for the focus issue. The result is code whose tests pass and 
 
 - The work needs a decision the plan does not cover, or a risky change it does not name: {% include "skills/_risk_triggers.md.j2" %}.
 - The plan is wrong. Say what you found and propose the change.
+- `verify` returns a `handoff` file (two failed runs of one step). Add what you tried and stop; a new session continues from it.
 {% else %}
 ## Steps
 
@@ -45,7 +46,7 @@ Implement the plan for the focus issue. The result is code whose tests pass and 
 5. **Do one step of the plan.** Read **`### Prior art`** first and reuse what it lists. Keep the change small and match the code around it. Before you write a helper script, check `{{ issueflows_dir }}/{{ tools_folder }}/README.md`; add a reusable one there.
 6. **Run that step's check** from the plan and compare with the expected result. Run it for real: reading the code is not a check. Fix the cause of a failure, not the test, unless the issue shows that the test is wrong.
 7. **Update the status file:** move the step to **What's done**. Repeat 5 to 7 until no plan step is left.
-8. **Run all tests:** `issue-flow agent verify --json`. Expect exit 0. If it fails, read the output, fix the cause, and run it again.
+8. **Run all tests:** `issue-flow agent verify --json`. Expect exit 0. If it fails, read the output, fix the cause, and run it again. When the result names a `handoff` file, stop trying: fill in **What was tried** and **What to do next** in that file, and tell the user to start a new session (a stronger model may help) with `/iflow-build`.
 9. **Compare with the acceptance criteria.** For each one, write the command you ran and its result in the status file. A criterion without a result is remaining work.
 
 Stop and ask when the plan is wrong, or when the work needs a risky change it does not name: {% include "skills/_risk_triggers.md.j2" %}.

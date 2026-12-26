@@ -15,7 +15,7 @@ from typing import Any
 from rich.console import Console
 from rich.markup import escape
 
-from issue_flow import agent, evidence, tracking, verify
+from issue_flow import agent, evidence, handoff, tracking, verify
 from issue_flow.config import Settings
 
 # Plan sections worth repeating at the start of a step, matched on the heading.
@@ -97,6 +97,7 @@ def brief_payload(start: Path, number: int | None = None) -> dict[str, Any]:
         "tests": {"state": checked.state, "reason": checked.reason},
         "files": {},
         "plan": {},
+        "handoff": None,
     }
     if argv is None:
         payload["notes"].append(
@@ -127,6 +128,13 @@ def _add_issue_files(
     }
     if group.plan is not None:
         payload["plan"] = plan_excerpt(group.plan.read_text(encoding="utf-8"))
+    stuck = handoff.handoff_path(current, number)
+    if handoff.is_open(stuck):
+        payload["handoff"] = stuck.relative_to(root).as_posix()
+        payload["notes"].append(
+            f"an earlier session got stuck: read {payload['handoff']} first, and try "
+            "something it did not"
+        )
 
 
 def run_brief(

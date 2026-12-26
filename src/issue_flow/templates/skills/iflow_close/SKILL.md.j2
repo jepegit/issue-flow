@@ -64,7 +64,7 @@ Side files are in this skill folder. `ci.md` lists `gh` commands for CI.
 
 9a. **Remove the issue worktree** after a `yolo` merge, when its tree is clean{% if not auto_remove_worktree %} and the user says yes (`auto_remove_worktree = false`){% endif %}: from home, `issue-flow agent worktree-remove <N> -C <home> --json`. Keep the branch.
 
-10. **Report** the commit, PR URL, check results, merge result, and final branch.{% if auto_cleanup %} `auto_cleanup = true`: once the PR is `MERGED`, follow the `iflow-cleanup` skill, waiting at most {{ checks_watch_minutes }} minutes. The knob acts only after a merge.{% elif remind_cleanup %} Remind the user to run `/iflow-cleanup` once the PR has merged.{% endif %} When `epic_session.md` exists, name `/iflow` for the next epic issue.
+10. **Report** the PR URL, check results, merge result, and final branch.{% if auto_cleanup %} `auto_cleanup = true`: once the PR is `MERGED`, follow the `iflow-cleanup` skill, waiting at most {{ checks_watch_minutes }} minutes. The knob acts only after a merge.{% elif remind_cleanup %} Remind the user to run `/iflow-cleanup` once the PR has merged.{% endif %} When `epic_session.md` exists, name `/iflow` for the next epic issue.
 
 ## Limits
 

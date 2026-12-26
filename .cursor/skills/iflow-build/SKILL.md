@@ -29,7 +29,7 @@ Implement the plan for the focus issue. The result is code whose tests pass and 
 5. **Do one step of the plan.** Read **`### Prior art`** first and reuse what it lists. Keep the change small and match the code around it. Before you write a helper script, check `.issueflows/00-tools/README.md`; add a reusable one there.
 6. **Run that step's check** from the plan and compare with the expected result. Run it for real: reading the code is not a check. Fix the cause of a failure, not the test, unless the issue shows that the test is wrong.
 7. **Update the status file:** move the step to **What's done**. Repeat 5 to 7 until no plan step is left.
-8. **Run all tests:** `issue-flow agent verify --json`. Expect exit 0. If it fails, read the output, fix the cause, and run it again.
+8. **Run all tests:** `issue-flow agent verify --json`. Expect exit 0. If it fails, read the output, fix the cause, and run it again. When the result names a `handoff` file, stop trying: fill in **What was tried** and **What to do next** in that file, and tell the user to start a new session (a stronger model may help) with `/iflow-build`.
 9. **Compare with the acceptance criteria.** For each one, write the command you ran and its result in the status file. A criterion without a result is remaining work.
 
 Stop and ask when the plan is wrong, or when the work needs a risky change it does not name: a public interface or data format change, a new dependency, a deletion, or security-related code.

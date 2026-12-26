@@ -33,7 +33,14 @@ LOCAL = ["uv", "run", "--quiet", "--project", str(ROOT.parent), "issue-flow"]
 VARIANTS: dict[str, tuple[list[str], list[list[str]]] | None] = {
     "none": None,
     "0.8.0-standard": (RELEASED, []),
-    "0.8.0-capable": (RELEASED, [["prep", "fable", "--yes", "--skip-dep-check"]]),
+    # 0.8.0's `prep` renders the default editor only, so Claude needs an update too.
+    "0.8.0-capable": (
+        RELEASED,
+        [
+            ["prep", "fable", "--yes", "--skip-dep-check"],
+            ["update", "--editor", "claude", "--skip-dep-check"],
+        ],
+    ),
     "lean": (LOCAL, [["guidance", "lean", "--skip-dep-check"]]),
     "guided": (LOCAL, [["guidance", "guided", "--skip-dep-check"]]),
 }

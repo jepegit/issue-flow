@@ -355,6 +355,7 @@ def execution_mode(
     """
     from issue_flow.config import Settings
     from issue_flow.config_ops import upsert_config_value
+    from issue_flow.editors import scaffolded_editors
     from issue_flow.init import run_update
 
     settings = Settings()
@@ -394,7 +395,7 @@ def execution_mode(
     run_update(
         project_root=project_dir,
         skip_dep_check=skip_dep_check,
-        editors=None,
+        editors=scaffolded_editors(project_dir),
         force=False,
     )
 
@@ -403,6 +404,7 @@ def _set_guidance(project_dir: Path, level: str, *, skip_dep_check: bool) -> Non
     """Save the guidance level and re-render the skills."""
     from issue_flow.config import Settings
     from issue_flow.config_ops import upsert_config_value
+    from issue_flow.editors import scaffolded_editors
     from issue_flow.init import run_update
 
     upsert_config_value(Settings().config_path(project_dir), "guidance", level)
@@ -410,7 +412,7 @@ def _set_guidance(project_dir: Path, level: str, *, skip_dep_check: bool) -> Non
     run_update(
         project_root=project_dir,
         skip_dep_check=skip_dep_check,
-        editors=None,
+        editors=scaffolded_editors(project_dir),
         force=False,
     )
 

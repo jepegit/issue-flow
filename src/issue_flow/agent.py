@@ -36,6 +36,7 @@ from issue_flow import (
     epic_session,
     evidence,
     gitutils,
+    handoff,
     history,
     merge_gate,
     modes,
@@ -1647,7 +1648,13 @@ def run_verify(
     settings = Settings()
     ignore = evidence_ignore(project_root, settings)
     notes: list[str] = []
-    payload: dict[str, Any] = {"state": "failed", "steps": [], "notes": notes}
+    payload: dict[str, Any] = {
+        "state": "failed",
+        "steps": [],
+        "failures": 0,
+        "handoff": None,
+        "notes": notes,
+    }
 
     def emit() -> int:
         if as_json:
@@ -1693,10 +1700,15 @@ def run_verify(
         )
     if passed:
         payload["state"] = "passed"
+    failed_step = next((step for step in payload["steps"] if step["problem"]), None)
+    _update_handoff(project_root, settings, payload, failed_step, hash_before)
     saved = hash_before is not None and evidence.save(
         project_root,
         {
             "passed": passed,
+            "failed_step": failed_step["label"] if failed_step else None,
+            # A written handoff starts the count again for the next session.
+            "failures": 0 if payload["handoff"] else payload["failures"],
             "code_hash": hash_before,
             "commit": gitutils.head_sha(project_root),
             "branch": gitutils.current_branch(project_root),
@@ -1710,6 +1722,52 @@ def run_verify(
     if not saved:
         notes.append("no evidence recorded: this is not a usable git repository")
     return emit()
+
+
+def _update_handoff(
+    project_root: Path,
+    settings: Settings,
+    payload: dict[str, Any],
+    failed_step: dict[str, Any] | None,
+    code_hash: str | None,
+) -> None:
+    """Count failed runs, and write or resolve the issue's handoff file."""
+    current = _folders(project_root, settings)["current"]
+    branch = gitutils.current_branch(project_root)
+    number = tracking.resolve_focus(current, branch).number
+    path = handoff.handoff_path(current, number) if number is not None else None
+    if payload["state"] == "passed":
+        if path is not None and handoff.resolve(path):
+            payload["notes"].append(f"marked {path.name} as resolved")
+        return
+    if failed_step is None:
+        return
+    payload["failures"] = handoff.count_failures(
+        evidence.load(project_root),
+        step=failed_step["label"],
+        code_hash=code_hash,
+        branch=branch,
+    )
+    if payload["failures"] < handoff.MAX_FAILURES:
+        return
+    if path is None or not current.is_dir():
+        payload["notes"].append(
+            f"{payload['failures']} failed runs on this step: stop and tell the user"
+        )
+        return
+    handoff.write(
+        path,
+        number=number,
+        step=failed_step,
+        branch=branch,
+        commit=gitutils.head_sha(project_root),
+        changed=gitutils.dirty_paths(project_root) or [],
+    )
+    payload["handoff"] = path.relative_to(project_root).as_posix()
+    payload["notes"].append(
+        f"{payload['failures']} failed runs on this step: fill in what you tried in "
+        f"{payload['handoff']}, then stop. A new session continues from that file"
+    )
 
 
 def _render_verify_text(console: Console, payload: dict[str, Any]) -> None:
