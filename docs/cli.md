@@ -44,7 +44,8 @@ synopsis of every command is in the collapsible block below the tables.
 | Command | What it does |
 | --- | --- |
 | [`config add`](#issue-flow-config-add) | Create `.issueflows/config.toml` |
-| [`prep`](#issue-flow-prep) | Render skills for Claude Fable 5.2 and similar models |
+| [`guidance`](#issue-flow-guidance) | Choose how much the skills spell out: `lean` or `guided` |
+| [`prep`](#issue-flow-prep) | Older name for `guidance` |
 | `config show` / `config set` | Read or write a setting (see [Configuration](configuration.md)) |
 
 ### Changelog
@@ -77,6 +78,7 @@ synopsis of every command is in the collapsible block below the tables.
     issue-flow status [PROJECT_DIR] [--local] [--json]
     issue-flow doctor [PROJECT_DIR] [--fix] [--except N] [--dry-run] [--json]
     issue-flow agent setup-status [-C PROJECT_DIR] [--json]
+    issue-flow agent brief [N] [-C PROJECT_DIR] [--json]
     issue-flow agent state [-C PROJECT_DIR] [--json]
     issue-flow agent preflight [-C PROJECT_DIR] [--json]
     issue-flow agent switchback [-C PROJECT_DIR] [--json]
@@ -346,13 +348,14 @@ project never installs `issue-flow`.
 | Command | What it does |
 | --- | --- |
 | `agent setup-status` | **Read-only** readiness report behind [`/iflow-setup`](issue-workflow.md): which of `uv` / `git` / `gh` are on `PATH`; whether this directory is a git repository *of its own* (a folder merely sitting inside another checkout is reported with its `enclosing_repo`, not mistaken for a repo), has commits and an `origin` remote; whether `gh` is signed in; whether a `pyproject.toml` and an issue-flow scaffold exist. Adds `project_kind` (`new` / `existing`) and an ordered `blockers` list where each entry carries a `fix` command and `agent_may_run` — `false` for the steps a human must do (installing `uv`/`gh`, `gh auth login`, nesting a repo). Never prompts, never mutates, always exits 0. |
+| `agent brief [N]` | Start of every lifecycle step: repository, issue, branch state, test command, test evidence, plan excerpt, files, and next command in one read-only call. Exit 1 lists `blockers` a person must settle (which repository, which issue). |
 | `agent state` | Resolve the focus issue (branch-derived number wins, else the single current group), its lifecycle stage (`init`/`plan`/`start`/`close`), and the suggested next command. Also reports `cli_version`, `skills_version` (the `issue-flow-version` stamp on the rendered `iflow` skill) and `version_drift` — true when the two differ, meaning the skills were rendered by an older/newer CLI and `issue-flow update` is due. |
 | `agent preflight` | Branch hygiene report: default branch, clean/dirty working tree, `dirty_paths` + `issueflows_only` (JSON), ahead/behind vs `origin/<default>`, a stale-branch flag when the issue is already archived, and the same `cli_version` / `skills_version` / `version_drift` fields (drift adds a `notes` entry). Runs `git fetch --prune` first. |
 | `agent switchback` | The mechanical "switch back when safe" half of `/iflow-close`: refuses (exit 1) while the working tree is dirty — listing the paths — else runs `git switch <default>` and `git pull --ff-only`. A refused fast-forward is reported, never forced. Never deletes branches (that stays in `/iflow-cleanup`). |
 | `agent sync-branch` | Bring the current issue branch up to date with `origin/<default>` before merging, so commits that landed during the issue are included instead of surfacing as a `CONFLICTING` PR at merge time. Refuses (exit 1) on a dirty tree or the default branch; otherwise fetches and rebases (`--strategy merge` merges instead). Conflicts confined to **bookkeeping files** are resolved keep-both and reported per path in `resolvers`: the changelog where both sides only add `## [Unreleased]` bullets (in-flight bullet **last**), and additive bullets / table rows in `<issueflows>/04-designs-and-guides/*.md` or any `issue<N>_status.md`. Every other conflict (product code, headings, prose, edited lines) aborts the operation, leaves the branch untouched, and exits 1. A branch **stacked on a squash-landed parent** is detected automatically (`base_detected`, `base`, `dropped_commits`; the parent must be provably landed — merged PR, zero `git cherry` unique commits, or its touched files byte-identical on `origin/<default>`) and replayed with `git rebase --onto` so only the child's own commits move; `--base REF` sets the parent explicitly (must be an ancestor of `HEAD`; rebase strategy only). Never pushes — the `--force-with-lease` push stays in `/iflow-close`. |
 | `agent apply-changelog` | Apply a deferred changelog bullet on the **default** branch (`--issue N`). Reads `### Deferred changelog` from `issue<N>_status.md` (current, then solved) and writes `HISTORY.md` / the configured changelog. Refuses (exit 1) on an issue branch. No-op when the file is missing, the close step chose `nohistory`, or the bullet is already present. Kept for a status file that already has that block. Close and cleanup no longer call it. |
 | `agent self-update` | Upgrade the `uv tool` install (`uv tool install issue-flow@latest`) then run `issue-flow update` on the project. Skips (exit 0) when the install is editable or a local path. Hard-fails when `uv` is missing or either step fails. Used by `/iflow-cleanup` when `on_bleeding_edge` is on. |
-| `agent verify` | Run the project's tests as the local gate for close and merge. With `essential_tests` on: the essential suite plus every test file the branch changed; otherwise (or with `--full`) the full suite. The command comes from `test_command` in `config.toml`, else is detected (uv, or poetry). Exit 0 only when tests ran and passed; a run that collects no tests (pytest exit code 5) is a failure. Each run records evidence in the worktree's git folder (`git rev-parse --git-path issue-flow/evidence.json`): commit, hash of the code, commands, exit codes, test counts and time. `--check` runs nothing and exits 0 only when that evidence passed on exactly the current code. Committing or moving `.issueflows/` files keeps it fresh; any other edit makes it stale. |
+| `agent verify` | Run the project's tests as the local gate for close and merge. With `essential_tests` on: the essential suite plus every test file the branch changed; otherwise (or with `--full`) the full suite. The command comes from `test_command` in `config.toml`, else is detected (uv, or poetry). Exit 0 only when tests ran and passed; a run that collects no tests (pytest exit code 5) is a failure. Each run records evidence in the worktree's git folder (`git rev-parse --git-path issue-flow/evidence.json`): commit, hash of the code, commands, exit codes, test counts and time. `--check` runs nothing and exits 0 only when that evidence passed on exactly the current code. Committing or moving `.issueflows/` files keeps it fresh; any other edit makes it stale. After two failed runs of the same step on changed code it writes `issue<N>_handoff.md` (field `handoff`) with the evidence, so that a new session can continue from the file; a later pass marks it resolved. |
 | `agent pr-ready` | **Read-only** merge-ready classifier for an open PR (`[N]`, or the current-branch PR). Reports `ready` / `pending` / `blocked` / `unknown` from draft, review, mergeability, and **required** checks (optional noise such as Cursor Approval does not block `UNSTABLE` + `MERGEABLE`). Exit 0 only when `ready`. `--watch` polls until ready, blocked, or `checks_watch_minutes` elapses. Never merges. `--hands-off` is the gate for a merge without a person: it also requires fresh `agent verify` evidence for the PR head, waits for CI that has not reported yet, reports `ci: none` when the repository has no CI, and exits 0 for an already `merged` PR. `--yolo` adds the `yolo_max_files` / `yolo_max_lines` limits and lists files the plan does not mention. |
 | `agent branches` | **Read-only** remote audit for `/iflow-cleanup include GitHub`: classifies `origin/*` into `deletable` (tip fully in the default branch, no open PR), `unique_work` (unique commits and/or an open PR, with commit onelines + shortstat), and `skipped` (default, protected, uncomparable). Never deletes a remote — that stays in the skill's Phase B confirm. |
 | `agent local-branches` | **Read-only** local audit for `/iflow-cleanup` Phase A. `git branch -d` applies a *reachability* test, so in a squash-merging repo it refuses every landed branch; this reports what is actually safe to remove: `reachable` (plain `-d` works), `squash_landed` (unreachable but every commit patch-equivalent to the default), `merged_pr_divergent` (merged PR, tip still differs, and **no** unique commit newer than the merge — a squash rewrite rather than new work), `unique_work` (never delete), and `skipped` (current, default, protected, uncomparable). Every entry carries a `tip` short SHA so a delete is recoverable with `git branch <name> <tip>`. One batched `gh pr list` supplies the PR evidence. Never deletes a branch. |
@@ -379,29 +382,25 @@ aborts the rebase on any conflict it is not allowed to resolve, and never
 pushes — so exit 0 means "the branch now contains the default branch" and
 exit 1 means "nothing changed, a human decides".
 
-## `issue-flow prep` { #issue-flow-prep }
+## `issue-flow guidance` { #issue-flow-guidance }
 
-Prepare a scaffolded repo for Claude Fable 5.2 and similar capable models.
-This is a behaviour knob, separate from scaffolding `mode`.
+Choose how much the skills spell out, and re-render them.
 
 ```bash
-issue-flow prep            # print capable_model
-issue-flow prep fable      # turn the posture on and re-render
-issue-flow prep off        # turn it off and re-render
+issue-flow guidance            # print the level
+issue-flow guidance lean       # frontier models: goals, limits, evidence
+issue-flow guidance guided     # smaller models: numbered steps (default)
 ```
 
-`fable` (aliases `capable`, `on`) sets `capable_model = true`, sets
-`caveman_default = false`, and runs the same render as `issue-flow update`.
-The rendered rule tells the agent to finish the task, post a one-line update
-every few tool calls, and end a long turn with a recap that stands alone.
-Bookkeeping steps leave the model's effort at the editor setting. `/iflow-plan`
-still waits for Accept. `/iflow-run direct` still skips the plan file.
+It writes `[issueflow].guidance` and runs the same render as `issue-flow update`.
+Commands, checks, and merge rules are the same in both levels. Step by step:
+[Choose a guidance level](how-to/guidance-level.md).
 
-`off` (alias `standard`) sets `capable_model = false` and re-renders. It
-leaves `caveman_default` as it is. Turning the posture on asks once unless
-`--yes`.
+## `issue-flow prep` { #issue-flow-prep }
 
-Step-by-step: [Prepare for a capable model](how-to/capable-model.md).
+Older name for the same setting. `issue-flow prep fable` is `guidance lean` plus
+`caveman_default = false`, and asks once unless `--yes`. `issue-flow prep off` is
+`guidance guided` and leaves `caveman_default` as it is.
 
 ## `issue-flow config add` { #issue-flow-config-add }
 

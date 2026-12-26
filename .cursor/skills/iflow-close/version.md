@@ -13,7 +13,6 @@ Read this to **bump the project version** before landing work (step 2 of `/iflow
 > `brief_release_section: "filled"`, read the section and follow it. If the
 > CLI is missing or errors, fall back to the manual steps below.
 
-
 ## Publish-on-success label
 
 When the focus issue carries the **`publish`** label (exact, or `publish:<level>` / `publish:<version>`), treat it as a bump request unless the `ops` token is present (ops wins, no publish). Prefer `issue-flow agent publish-intent --issue <N> --json`:
@@ -23,7 +22,6 @@ When the focus issue carries the **`publish`** label (exact, or `publish:<level>
 - An explicit bump token on the command line **wins** over the label; announce which one you used.
 - Record `Publish label: <raw>` and the planned version in `issue<N>_status.md`.
 - After the merge, the GitHub release is created on the default branch by `merge.md` (yolo) or `/iflow-cleanup`.
-
 
 ## Resolve the release strategy first
 

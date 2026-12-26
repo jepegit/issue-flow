@@ -13,30 +13,14 @@ issue-flow-version: 0.8.0
 
 Run the normal lifecycle without per-step checkpoints. `yolo`, `cycle`, `auto`, and `drive` ask **once** up front. `direct` treats the invocation as that confirm and skips the plan file. Each mode then stops only when input is strictly necessary. No mode weakens a safeguard to keep moving.
 
-
 **Invoke:** type `iflow run` in chat, or `/iflow-run` from the slash menu (`iflow-run` also works).
 
+### Start
 
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: reasoning** — Prioritize deep thinking and careful trade-offs over speed or token economy.
-
-In Cursor: switch to a thinking-capable model before invoking this step (not Auto-only).
-
-
-
-Keep scope tight to what this step requires.
-
-
-
-
-### Resolve the project root first
-
-Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and `<owner/repo>`, stopping at the first unambiguous answer: explicit `root:<path>` / `repo:<name>` hints; `issue-flow agent resolve [--json]`; the one workspace repo on a `^\d+-` branch; the one `.issueflows/` scaffold in view; the `issueflow-workspace.toml` default (say you used it). Still ambiguous → **stop and ask**. Then use `git -C <project_root>` (or `issue-flow agent … -C <project_root>`) and pass `--repo <owner/repo>` to every `gh` call (`gh repo view` takes the repo positionally).
-
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Pick the mode
 
@@ -56,5 +40,6 @@ With no input, ask which mode (and which issue or queue) the user means.
 
 - Never run on a dirty tree with unrelated changes, and never start on a failing test baseline.
 - Branch deletion and `/iflow-cleanup` wait for the user (except the narrowed `drive` cleanup described in `drive.md`).
+- When `issue-flow agent verify` returns a `handoff` file, add what you tried to it and stop. A new session continues from it.
 - Stop on the first condition that needs a human: unfixable failure, refused merge, non-fast-forward pull, an ambiguous spec, a yolo issue that is not actually small, or anything outside the confirmed scope.
 - `yolo`, `cycle`, `auto`, and `drive` leave the repo clean on the default branch when stopping. `direct` stops on the issue branch with the PR open.

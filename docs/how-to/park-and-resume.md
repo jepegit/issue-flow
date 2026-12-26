@@ -27,6 +27,17 @@ Stop mid-issue without abandoning tracking files, then pick the work up later.
 Keep the status checkbox accurate (`- [ ] Done` while unfinished) so sweeps
 route the group correctly.
 
+## When the agent gets stuck
+
+After two failed test runs of the same step, `issue-flow agent verify` writes
+`issue<N>_handoff.md` next to the plan. It holds the failing command, the end of its
+output, the branch, and the commit. The agent adds what it tried and stops, because
+more attempts in the same conversation mostly repeat the same mistake.
+
+Start a new session, a stronger model if you have one, and run `iflow build`. Its first
+command names the handoff file, so the new session needs nothing from the old one.
+When the tests pass, the file is marked as resolved.
+
 ## Related
 
 - [Command reference](../issue-workflow.md) — `/iflow-pause`

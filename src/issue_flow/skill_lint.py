@@ -43,6 +43,7 @@ KNOWN_KEYS = frozenset(
         "user-invocable",
         "argument-hint",
         "model",
+        "effort",
         "issue-flow-version",
     }
 )

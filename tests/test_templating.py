@@ -7,7 +7,7 @@ from pathlib import Path
 
 from issue_flow import __version__ as ISSUE_FLOW_VERSION
 from issue_flow.editors import EDITORS, get_profile
-from issue_flow.step_profiles import PACKAGED_DEFAULTS, enrich_render_context
+from issue_flow.step_profiles import enrich_render_context
 from issue_flow.templating import (
     COMMANDS,
     COMMAND_NAMES,
@@ -24,7 +24,7 @@ from issue_flow.templating import (
     render_template,
     resolve_output_path,
     skill_side_templates,
-    stamp_skill_version,
+    set_skill_frontmatter,
 )
 
 
@@ -72,11 +72,11 @@ _MODE_CONTEXT = {
     "ops_label": "ops",
     "publish_label": "publish",
     "checks_watch_minutes": 15,
-    "step_directives": True,
+    "guidance": "guided",
     "model_label_flows": False,
     "deep_model_label": "deep",
     "fast_model_label": "fast",
-    "step_profiles": dict(PACKAGED_DEFAULTS),
+    "step_profiles": {},
     "remind_cleanup": True,
     "noob": False,
     "cleanup_include_github": False,
@@ -101,7 +101,6 @@ _MODE_CONTEXT = {
     "auto_plan": True,
     "auto_build": True,
     "hands_off": False,
-    "capable_model": False,
     "early_pr": False,
     "fix_auto_name": False,
     "confirm_changelog_update": True,
@@ -308,22 +307,15 @@ def _default_context() -> dict[str, object]:
 def test_issue_start_mentions_branch_and_sweep_preflight() -> None:
     """The /iflow-build command must include the new preflight and sweep steps."""
     rendered = _render("commands/iflow-build.md.j2", _default_context())
-    assert "Branch status preflight" in rendered
+    assert "`on_default_branch`, `clean`, and `stale_branch`" in rendered
     assert "Sweep stale current issues" in rendered
-    assert "git fetch --prune" in rendered
 
 
 _CLI_FASTPATH_SURFACES = {
     "commands/iflow.md.j2": "issue-flow agent state",
     "commands/iflow-status.md.j2": "issue-flow status",
-    "commands/iflow-pick.md.j2": "issue-flow agent capture",
-    "commands/iflow-build.md.j2": "issue-flow agent preflight",
-    "commands/iflow-plan.md.j2": "issue-flow agent preflight",
     "skills/iflow_iflow/SKILL.md.j2": "issue-flow agent state",
     "skills/iflow_status/SKILL.md.j2": "issue-flow status",
-    "skills/iflow_pick/capture.md.j2": "issue-flow agent capture",
-    "skills/iflow_build/SKILL.md.j2": "issue-flow agent preflight",
-    "skills/iflow_plan/SKILL.md.j2": "issue-flow agent preflight",
     "commands/iflow-cleanup archive.md.j2": "issue-flow agent archive",
     "skills/iflow_cleanup/archive.md.j2": "issue-flow agent archive",
     "commands/iflow-issue review.md.j2": "issue-flow agent label-candidates",
@@ -814,7 +806,7 @@ def test_build_early_pr_step_and_tokens() -> None:
     )
     assert "currently **True**" in on or "currently **true**" in on
     cmd = _render("commands/iflow-build.md.j2", _default_context())
-    assert "Early pull request (optional)" in cmd
+    assert "`early.md`" in cmd
     assert "gh pr list" in cmd
 
 
@@ -991,7 +983,6 @@ def test_issue_create_skills_use_body_file_not_bash_heredoc() -> None:
         "skills/iflow_issue/SKILL.md.j2",
         "commands/iflow-issue.md.j2",
         "skills/iflow_issue/fix.md.j2",
-        "skills/iflow_close/SKILL.md.j2",
     ):
         rendered = _render(name, _default_context())
         assert "--body-file" in rendered, name
@@ -1123,12 +1114,12 @@ def test_iflow_does_not_auto_dispatch_issue_pick() -> None:
 def test_issue_init_mentions_branch_preflight_and_archive_guard() -> None:
     """The /iflow-pick command must include the preflight and archived-issue guard."""
     rendered = _render("commands/iflow-pick.md.j2", _default_context())
-    assert "Branch status preflight" in rendered
+    assert "`clean`, `dirty_paths`, `issueflows_only`" in rendered
     assert "Archived-issue guard" in rendered or "archived" in rendered.lower()
 
 
-def test_lifecycle_skills_include_resolve_partial() -> None:
-    """Lifecycle skills must document multi-root project-root resolution."""
+def test_lifecycle_skills_start_with_the_brief() -> None:
+    """One command settles repository and issue, also in multi-root workspaces."""
     stems = (
         "iflow_setup",
         "iflow_close",
@@ -1144,8 +1135,8 @@ def test_lifecycle_skills_include_resolve_partial() -> None:
     )
     for stem in stems:
         rendered = _render(f"skills/{stem}/SKILL.md.j2", _default_context())
-        assert "issue-flow agent resolve" in rendered, stem
-        assert "Resolve the project root first" in rendered, stem
+        assert "issue-flow agent brief" in rendered, stem
+        assert "pass its `repo` as `--repo` to `gh`" in rendered, stem
 
 
 def test_iflow_plan_skill_documents_slashless_invoke_line() -> None:
@@ -1232,27 +1223,13 @@ def test_gh_ci_in_standard_manifest_as_skills_gh_ci() -> None:
     }
 
 
-def test_iflow_plan_skill_includes_reasoning_directive() -> None:
-    ctx = enrich_render_context(_default_context(), "skills/iflow_plan/SKILL.md.j2")
-    rendered = _render("skills/iflow_plan/SKILL.md.j2", ctx)
-    assert "### MODEL & EXECUTION DIRECTIVE" in rendered
-    assert "Profile: reasoning" in rendered
-
-
-def test_step_directives_off_omits_directive_block() -> None:
-    ctx = enrich_render_context(_default_context(), "skills/iflow_plan/SKILL.md.j2")
-    ctx["step_directives"] = False
-    rendered = _render("skills/iflow_plan/SKILL.md.j2", ctx)
-    assert "MODEL & EXECUTION DIRECTIVE" not in rendered
-
-
 def test_iflow_pick_includes_model_label_block_when_enabled() -> None:
     ctx = _default_context()
     ctx["model_label_flows"] = True
     ctx = enrich_render_context(ctx, "skills/iflow_pick/SKILL.md.j2")
     rendered = _render("skills/iflow_pick/SKILL.md.j2", ctx)
     assert "**Model label.**" in rendered
-    assert "`deep` → announce the **reasoning** profile" in rendered
+    assert "`deep`: suggest a stronger model" in rendered
 
 
 def test_is_skill_template_matches_skill_manifest_paths() -> None:
@@ -1264,14 +1241,14 @@ def test_is_skill_template_matches_skill_manifest_paths() -> None:
 
 def test_stamp_skill_version_injects_frontmatter_key() -> None:
     content = "---\nname: demo\ndescription: test\n---\n\n# Body\n"
-    stamped = stamp_skill_version(content, "1.2.3")
+    stamped = set_skill_frontmatter(content, {"issue-flow-version": "1.2.3"})
     assert "issue-flow-version: 1.2.3" in stamped
     assert stamped.startswith("---\nname: demo")
 
 
 def test_stamp_skill_version_refreshes_existing_key() -> None:
     content = "---\nname: demo\nissue-flow-version: 0.1.0\n---\n\n# Body\n"
-    stamped = stamp_skill_version(content, "0.2.0")
+    stamped = set_skill_frontmatter(content, {"issue-flow-version": "0.2.0"})
     assert stamped.count("issue-flow-version:") == 1
     assert "issue-flow-version: 0.2.0" in stamped
     assert "issue-flow-version: 0.1.0" not in stamped
@@ -1433,14 +1410,14 @@ def test_worktree_first_false_renders_inplace_start() -> None:
     )
     assert "Inplace start" in pick
     assert "git switch -c" in pick
-    assert "Token `worktree`" in pick
+    assert "token `worktree`" in pick
     assert "Worktree-first start" not in pick
     cmd = _render(
         "commands/iflow-pick.md.j2",
         enrich_render_context(ctx, "commands/iflow-pick.md.j2"),
     )
     assert "git switch -c" in cmd
-    assert "Token `worktree`" in cmd
+    assert "token `worktree`" in cmd
 
 
 def test_close_merge_goes_through_the_gate_and_never_auto_merges() -> None:

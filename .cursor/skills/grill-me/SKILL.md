@@ -49,7 +49,6 @@ Turn it off again for the rest of a session with **"stop grilling"** or
 project, set `grill_me_default = true` under `[issueflow]` in
 `.issueflows/config.toml` and re-run `issue-flow update`.)
 
-
 ## Boundaries
 
 - Grilling is a **planning** aid: it questions and aligns, it does not write code.

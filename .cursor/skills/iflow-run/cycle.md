@@ -51,7 +51,6 @@ Both lanes share the same **stop conditions** (step 6): tests failing, a scope c
    - the default-branch preflight that must hold before starting (clean tree, tests passing).
    Require an explicit yes; anything else aborts before any work.
 
-
 4. **Write the cycle state file.** After the confirm, write `.issueflows/01-current-issues/cycle_status.md` — the durable record that makes the run resumable and visible to `/iflow-status`. Include: the queue spec, the `onfail` policy, the `nonyolo` policy, an ISO timestamp, and the ordered queue as a checklist with one line per issue (`- [ ] #<N> — <title> — pending` — append ` (non-yolo)` for `yolo: false` items). Update this file as the loop progresses (see step 5).
 
 5. **Per-issue loop.** For each issue in order, from a clean default branch:

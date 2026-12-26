@@ -24,7 +24,7 @@ Merged commands take a **mode** as their first word, for example `iflow run cycl
 ## The core loop
 
 1. **`/iflow-pick`** chooses the next issue (parked work first, then ranked open GitHub issues), creates the branch{% if worktree_first %} in a sibling worktree{% endif %}, and captures the issue as `issue<N>_original.md`. `/iflow-pick <N>` skips the choice.
-2. **`/iflow-plan`** writes `issue<N>_plan.md` and **stops for your approval** before any code changes.
+2. **`/iflow-plan`** writes `issue<N>_plan.md`{% if guidance == "lean" %} and stops for your approval when it has an open question or a risky change{% else %} and **stops for your approval** before any code changes{% endif %}.
 3. **`/iflow-build`** implements the approved plan and keeps `issue<N>_status.md` current.
 4. **`/iflow-close`** runs the tests, optionally bumps the version, adds changelog trailers to the commit (it never edits `{{ history_file }}` on the branch), commits, pushes, and opens the PR. `close yolo` also merges; `close ops` finishes without a PR.
 5. **`/iflow-cleanup`**, after the merge, switches to the default branch, pulls, and deletes landed local branches behind explicit confirms.
@@ -34,10 +34,12 @@ Merged commands take a **mode** as their first word, for example `iflow run cycl
 ## Where the agent stops to ask
 
 - Before creating a GitHub issue, label, branch, or PR.
-- After drafting a plan (`/iflow-plan`).
+- After drafting a plan (`/iflow-plan`){% if guidance == "lean" %}, when it has an open question or a risky change{% endif %}.
 - Before deleting anything: local branches (`-d` and, separately, `-D` for {{ pr_merge_method }}-landed branches), remote branches, archived issue files.
 - Hands-off modes (`/iflow-run …`) ask **once** up front{% if hands_off %} (`hands_off = true` pre-authorizes that confirm){% endif %} and then stop only when a human decision is needed.
-- `/iflow-run direct` treats the invocation as its confirm, skips the plan gate, and opens a PR without merging. `issue-flow prep fable` prepares the rendered skills for Claude Fable 5.2 and similar models.
+- `/iflow-run direct` treats the invocation as its confirm, skips the plan gate, and opens a PR without merging.
+
+This project uses **{{ guidance }}** guidance. `issue-flow guidance lean|guided` changes how much the skills spell out; the checks stay the same. See [Choose a guidance level]({{ site }}/how-to/guidance-level/).
 
 ## Status file contract
 

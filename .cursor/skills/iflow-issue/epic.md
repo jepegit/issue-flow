@@ -27,7 +27,6 @@ Parse the first token **before** the draft path:
 
 0. **Refresh knowledge graph (configured).** `graphify_gitignored = true`: `graphify-out/` is gitignored. Before drafting, run `issue-flow graphify -C <project_root>` (AST `update`, no LLM key). If `graphify` is missing or exits non-zero, report the failure and continue. Leave `extract` to the user.
 
-
 1. **Gather context (read-only).** Read the epic anchor (`gh issue view <N> --repo <owner/repo>`), skim `.issueflows/04-designs-and-guides/` for relevant design docs (cite them in the plan when they shape the approach), and — when `graphify-out/GRAPH_REPORT.md` exists — skim it before grepping.
 
 2. **Draft the staged plan** at `.issueflows/05-epics/epic<N>_plan.md` using exactly this structure (the publish step parses it):

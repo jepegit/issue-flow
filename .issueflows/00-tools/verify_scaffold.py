@@ -78,8 +78,8 @@ BUILD = "skills/iflow-build/SKILL.md"
 RUN_YOLO = "skills/iflow-run/yolo.md"
 RULE = "AGENTS.md"
 
-YOLO_LANE = "Fold the yolo confirm into the pick confirm"
-OPS_LANE = "Fold the ops lane into the pick confirm"
+YOLO_LANE = "ask in the same question about a hands-off"
+OPS_LANE = "ask in the same question about the no-PR ops lane"
 RULE_LABELS = "Issue labels can route `/iflow-pick`"
 PUBLISH_SECTION = "## Publish-on-success label"
 UNSLOP_NUDGE = "*Offer* the `unslop` skill"
@@ -260,9 +260,9 @@ def main() -> int:
             _check_surface(project, f".{e}")
         _check_editors(project, PICK, YOLO_LANE)
         _check_editors(project, PICK, OPS_LANE)
-        _check_editors(project, PICK, "follow `yolo.md` in the `iflow-run` skill")
-        _check_editors(project, PICK, "follow `ops.md` in the `iflow-close` skill")
-        _check_editors(project, CLOSE, "`--draft` with the `draft` token")
+        _check_editors(project, PICK, "then `yolo.md` in the `iflow-run` skill")
+        _check_editors(project, PICK, "then `ops.md` in the `iflow-close` skill")
+        _check_editors(project, CLOSE, "`--draft` with `draft`")
         _check_editors(project, CLOSE_MERGE, "gh pr merge")
         _check_editors(project, CLOSE_MERGE, "agent pr-ready <number>")
         _check_editors(project, CLOSE_OPS, "Ops close path")
@@ -270,8 +270,8 @@ def main() -> int:
         _check_editors(project, CLOSE_VERSION, PUBLISH_SECTION)
         _check_editors(project, CLOSE_VERSION, "publish-intent")
         _check_editors(project, RUN_YOLO, "/iflow-close yolo")
-        _check_editors(project, BUILD, "Early pull request")
-        _check_editors(project, BUILD, "gh pr create --draft")
+        _check_editors(project, BUILD, "Early PR tokens")
+        _check_editors(project, BUILD, "`early.md`")
         _check(rule, RULE_LABELS, True, RULE)
         _check(rule, "`yolo` → `/iflow-run yolo`", True, RULE)
 
@@ -294,7 +294,7 @@ def main() -> int:
         _set_config(project, label_flows=True, ops_label="ship-it")
         _issue_flow(project, "update", *editor_flags)
         _check_editors(project, PICK, OPS_LANE)
-        _check_editors(project, PICK, "**`ship-it` label.**")
+        _check_editors(project, PICK, "**`ship-it` label:**")
 
         print("\n[4/5] pstack_skills → vendored skills appear, then prune")
         for e in EDITORS:
@@ -333,6 +333,13 @@ def main() -> int:
             _check_absent(project / f".{e}/skills/tdd/SKILL.md", f".{e} tdd pruned")
         _check(rule, "- **pstack**", False, "rule (pstack off again)")
         _check_editors(project, CLOSE, UNSLOP_NUDGE, False)
+
+        print("\n[4b] guidance = lean → outcomes instead of steps, same checks")
+        _check_editors(project, BUILD, "## Steps")
+        _issue_flow(project, "guidance", "lean")
+        _check_editors(project, BUILD, "## Evidence")
+        _check_editors(project, BUILD, "## Steps", False)
+        _check_editors(project, CLOSE, "issue-flow agent verify --check --json")
     finally:
         if args.keep:
             print(f"\nkept throwaway project at {project}")

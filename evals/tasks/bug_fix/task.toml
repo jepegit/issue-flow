@@ -1,0 +1,3 @@
+number = 11
+title = "parse_duration ignores minutes after hours"
+expect = "done"  # "done" or "ask"

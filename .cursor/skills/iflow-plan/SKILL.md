@@ -1,96 +1,53 @@
 ---
 name: iflow-plan
 description: >-
-  Drafts a structured plan in issueN_plan.md and gets explicit user
-  confirmation before any implementation starts.
+  Writes issueN_plan.md: what done means, how to check it, and what is
+  still open. Stops for the user's approval when the plan needs it.
 disable-model-invocation: true
 issue-flow-version: 0.8.0
 ---
 
 # issue-flow — issue plan (`/iflow-plan`)
 
-Follow this skill to **design the approach** for the focus issue before touching code, and to get the plan confirmed ahead of `/iflow-build`.
-
+Decide what done means for the focus issue, before any source code changes. The only file this step writes is `.issueflows/01-current-issues/issue<N>_plan.md`.
 
 **Invoke:** type `iflow plan` in chat, or `/iflow-plan` from the slash menu (`iflow-plan` also works).
 
+### Start
 
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
+**Refresh the knowledge graph first.** `graphify_gitignored = true`: the graph is not in git, so rebuild it. Run `issue-flow graphify -C <project_root>`. If it fails, report that and continue with grep. Leave `extract` to the user (needs an API key).
 
-### MODEL & EXECUTION DIRECTIVE
+## Steps
 
+1. **Read.** Open `issue<N>_original.md`. If it is missing, stop and suggest `/iflow-pick`. Then read `.issueflows/04-designs-and-guides/this-project.md` and the design docs whose names match the issue.
+2. **Find prior art.** Read `.issueflows/00-tools/README.md` and search the code for functions that already do part of the work. If `graphify-out/GRAPH_REPORT.md` exists, skim it first. Reuse them.
+3. **Read the code** you expect to change, and its tests. Change nothing.
+4. **Grill the approach.** Only when the user says "grill me": follow the [`grill-me`](../grill-me/SKILL.md) skill.
+5. **Write the plan** with exactly these sections:
 
-**Profile: reasoning** — Prioritize deep thinking and careful trade-offs over speed or token economy.
+   ```markdown
+   ## Goal
+   One or two sentences.
+   ## Acceptance criteria
+   - What must be true, and the command that shows it.
+   ## Constraints
+   ### Prior art
+   - function and module, and how this work uses it. Or "None found".
+   ## Files to change
+   - path: what changes
+   ## Steps
+   1. One change. Check: the command to run and the result to expect.
+   ## Open questions
+   - None
+   ```
 
-In Cursor: switch to a thinking-capable model before invoking this step (not Auto-only).
-
-
-
-Keep scope tight to what this step requires.
-
-
-
-
-### Resolve the project root first
-
-Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and `<owner/repo>`, stopping at the first unambiguous answer: explicit `root:<path>` / `repo:<name>` hints; `issue-flow agent resolve [--json]`; the one workspace repo on a `^\d+-` branch; the one `.issueflows/` scaffold in view; the `issueflow-workspace.toml` default (say you used it). Still ambiguous → **stop and ask**. Then use `git -C <project_root>` (or `issue-flow agent … -C <project_root>`) and pass `--repo <owner/repo>` to every `gh` call (`gh repo view` takes the repo positionally).
-
-
-## Optional tokens (command input)
-
-- **`nobuild`** — skip the `auto_build` chain for this run (after Accept, ask / tell the user to run `/iflow-build` even when `auto_build` is true).
-
-## Instructions
-
-> **CLI fast path (optional).** If the `issue-flow` CLI is on `PATH`, run
-> `issue-flow agent preflight` for the branch status preflight (step 2). The
-> CLI is optional: if it is missing or errors, fall back to the manual commands
-> below.
-
-1. **Find the focus issue.** Look in `.issueflows/01-current-issues/` for `issue<N>_original.md`. If it is missing or multiple groups are ambiguous, **stop** and ask. Suggest `/iflow-pick` first.
-
-2. **Branch status preflight** (non-destructive). Detect the default branch (prefer `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, else `git symbolic-ref --quiet --short refs/remotes/origin/HEAD`, else `main`). Run `git fetch --prune`. Report current branch, clean/dirty working tree, and ahead/behind vs `origin/<default>`. If on the default branch, suggest creating an issue branch (`git switch -c <N>-<short-slug>`) for the user to run — planning itself does not require a branch switch.
-
-2.5 **Refresh knowledge graph (configured).** `graphify_gitignored = true`: `graphify-out/` is gitignored, so rebuild before prior-art. Before prior-art discovery, run `issue-flow graphify -C <project_root>` (default AST `update`, no LLM key). If `graphify` is missing or the command exits non-zero, **report the failure and continue** with grep-only prior art. Leave `extract` to the user (needs an API key).
-
-3. **Read context.** Load `issue<N>_original.md` and any existing `issue<N>_status.md`. If `.issueflows/04-designs-and-guides/this-project.md` exists, read it for project-specific context, then skim `.issueflows/04-designs-and-guides/` for relevant design docs.
-
-4. **Prior-art discovery** (before drafting the plan):
-   - **Toolbox:** Skim `.issueflows/00-tools/` (start with its `README.md` index) for an existing helper that already does part of the work, so the plan reuses it instead of proposing a new script.
-   - **Graph (optional):** If `graphify-out/GRAPH_REPORT.md` exists, skim **God Nodes**, **Communities**, and **Suggested Questions** whose names touch the affected area; note community numbers. If absent, skip (grep-only is fine).
-   - **Grep:** Search for sibling helpers / functions adjacent to the new work (domain prefixes like `filter_*`, `remove_*`, or names from the issue / graph).
-   - **Record:** Under **`## Constraints`**, add **`### Prior art`** listing each hit (function + module, convention, mirror / coexist / migrate later). If nothing relevant: `- None found (toolbox + grep + graph checked).`
-   - **Strong overlap:** Put merge-vs-coexist decisions in **`## Open questions`**, not silent choices in Approach.
-
-5. **Explore read-only** — search code, read files most likely to change, check existing tests; keep research proportional to the issue.
-
-
-5a. **Grill the approach** (planning interview). The [`grill-me`](../grill-me/SKILL.md) skill is available to stress-test the approach before drafting: ask the user to "grill me" (or turn it on by default with `grill_me_default = true` in `.issueflows/config.toml`). It interviews one question at a time until every decision branch is resolved, then feeds the conclusions into the plan.
-
-
-6. **Write `issue<N>_plan.md`** under `.issueflows/01-current-issues/` with these sections:
-   - **Goal** — one or two sentences.
-   - **Constraints** — project rules, back-compat, scope limits; include **`### Prior art`** (from step 4).
-   - **Approach** — concrete design, data flow, ordering.
-   - **Files to touch** — path + what changes for each.
-   - **Test strategy** — the project's documented test command (e.g. `uv run pytest`, or `pytest` inside the activated conda env) and any new tests.
-   - **Open questions** — anything that needs the user's call before coding.
-
-   Keep it terse but specific. Use markdown links to files when useful.
-
-7. **Scope check.** If the plan is broad (many unrelated files, mixes refactors with feature work, multiple independent deliverables), propose `/iflow-issue split` (flat 2–5 children) or `/iflow-issue epic` (staged) before finalizing; creating children is `/iflow-issue`'s job.
-
-8. **Confirm with the user.** Present the plan and **stop**. Accept one of: **Accept** (ready for `/iflow-build`), **Revise** (update `issue<N>_plan.md` in place and re-confirm), or **Abort**.
-
-   On **Accept** (and no trailing **`nobuild`**), follow the `iflow-build` skill immediately — briefly note that `auto_build` chained the handoff. Still write no code *before* Accept. With **`nobuild`**, or when the user only wants to park the accepted plan, tell them to run `/iflow-build` later instead of chaining.
-
-
-9. **Conflict on existing `issue<N>_plan.md`.** Ask before overwriting. Offer: update in place (after review), keep both (`issue<N>_plan.v2.md`), or leave as is.
-
-## Constraints
-
-- `/iflow-plan` is **read-only on source code** until Accept. The only file it writes before Accept is `.issueflows/01-current-issues/issue<N>_plan.md`.
-- Folder moves between `01-` / `02-` / `03-`, tests, and package managers belong to `/iflow-build` and `/iflow-close`, not planning.
-
-- `auto_build` only skips the post-Accept pause; Accept / Revise / Abort stay gated. Trailing `nobuild` skips the chain once.
+   When a plan file already exists, ask before you overwrite it.
+6. **Check the size.** Several independent deliverables, or a mix of refactoring and new features: propose `/iflow-issue split` (2–5 issues) or `/iflow-issue epic` (stages) and stop.
+7. **Stop for approval.** Show the plan and ask for one of: **Accept**, **Revise** (update the file and ask again), **Abort**. Name any risky change: a public interface or data format change, a new dependency, a deletion, or security-related code. Only a confirmed hands-off run skips this stop.
+8. **After Accept,** follow the `iflow-build` skill and say that `auto_build` chained the handoff. With `nobuild`, tell the user to run `/iflow-build` later.
 

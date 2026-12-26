@@ -46,6 +46,14 @@ iflow run auto 42 status           # print auto_status.md / epic-status
 Auto vs cycle: `iflow run cycle epic 42 stage 1` batch-yolos one stage with no
 review loop. `iflow run auto 42` adds adversarial review and the next-stage gate.
 
+## How the review stays independent
+
+The review runs in a fresh context: a subagent, or a new session. It gets the issue
+specs, the goals, the diff, and the test result, not the history of the work. It
+records the commit it read as `reviewed_commit` in `auto_status.md`. When more PRs of
+the stage merge after that commit, the review runs again before the next stage. When a
+fresh context is not possible, the file says `review_context: same session`.
+
 ## Related
 
 - [Create and run epics](epics.md) — plan + publish first

@@ -77,7 +77,7 @@ def _old_project(root: Path) -> None:
         "linguist_attributes = true\n"
         "\n"
         "[issueflow.step_profiles]\n"
-        'iflow_capture = "reasoning"\n'
+        'iflow_capture = "lean"\n'
         'iflow_cycle = "economy"\n'
         "\n"
         "# my custom mode\n"
@@ -135,10 +135,7 @@ def test_update_migrates_an_old_scaffold_in_one_run(tmp_path: Path) -> None:
     data = tomllib.loads(config)
     # All four run modes removed -> iflow-run goes; gh_ci alone never removes close.
     assert data["modes"]["lean"]["remove"] == ["iflow_run", "iflow-run"]
-    assert data["issueflow"]["step_profiles"] == {
-        "iflow_pick": "reasoning",
-        "iflow_run": "economy",
-    }
+    assert data["issueflow"]["step_profiles"] == {"iflow_pick": "lean"}
     assert "# my custom mode" in config
 
     attributes = (tmp_path / ".gitattributes").read_text(encoding="utf-8")

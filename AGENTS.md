@@ -126,29 +126,28 @@ Keep status files accurate. Use an explicit checkbox in the status file:
 <!-- BEGIN issue-flow (managed: do not edit this block) -->
 # Issue-flow
 
-This project tracks GitHub issues with issue-flow. Each `iflow-*` skill holds its own instructions; read a skill only when it is invoked.
+This project tracks GitHub issues with issue-flow. Read an `iflow-*` skill only when it is invoked.
 
 ## Running Python
 
-Follow the project's documented toolchain (README, `AGENTS.md`, `pyproject.toml`, `environment.yml`, CI). Never call bare `python`: use the project's runner (`uv run …` by default, `conda run -n <env> …` for conda projects, `poetry run …` for poetry). In a uv project, manage dependencies with `uv add` / `uv remove` / `uv sync`, not `pip`.
+Never call bare `python`: use the project's documented runner (`uv run …` by default, `conda run -n <env> …`, or `poetry run …`). In a uv project, manage dependencies with `uv add` / `uv remove` / `uv sync`, not `pip`.
 
 ## Tracking layout
 
 Under `.issueflows/`:
 
-- `00-tools/` — reusable helper scripts; `README.md` is the index. Check it before writing a one-off helper, and add useful tools back.
+- `00-tools/` — reusable helper scripts, listed in `README.md`. Check it before you write one, and add useful ones.
 - `01-current-issues/` — the focus issue only: `issue<N>_original.md`, `issue<N>_plan.md`, `issue<N>_status.md`.
 - `02-partly-solved-issues/` — parked work. `03-solved-issues/` — finished work.
 - `04-designs-and-guides/` — durable design docs; `this-project.md` is the project brief.
 - `05-epics/` — staged epic plans (`epic<N>_plan.md`).
 
-- After each iteration, update `issue<N>_status.md` (done, current state, remaining work) with an explicit checkbox: `- [x] Done` when fully resolved, `- [ ] Done` otherwise. Other steps route files by that checkbox.
-- Finished issues move to `03-solved-issues/`, unfinished ones to `02-partly-solved-issues/`.
-- Before planning or building, read `04-designs-and-guides/this-project.md` if present and skim `04-designs-and-guides/` for relevant docs. Record non-trivial design decisions there (context, decision, alternatives, issue link).
+- Keep `issue<N>_status.md` current with one checkbox: `- [x] Done` when fully resolved, `- [ ] Done` otherwise. Other steps route files by it.
+- Before planning or building, read `04-designs-and-guides/this-project.md` and the design docs that match. Record design decisions there (context, decision, alternatives, issue link).
 
 ## Commands
 
-Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step>` or `/iflow <step>`). A message that **starts with** one of these forms invokes the `iflow-<step>` skill with the trailing text as its arguments; plain `iflow` runs the dispatcher. Mid-sentence mentions are not invocations.
+Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step>`). A message that **starts with** one of these forms invokes that skill with the rest as its arguments; plain `iflow` runs the dispatcher. Mentions mid-sentence do not count.
 
 | Command | Purpose |
 |---|---|
@@ -163,29 +162,35 @@ Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step
 | `iflow-run` | Hands-off runs under one up-front confirm. |
 | `iflow-issue` | Create and shape GitHub issues. |
 | `iflow-status` | Read-only overview of every issue. |
-The core loop is `pick → plan → build → close → cleanup`. `/iflow` detects the focus issue's state and dispatches to the next of capture / plan / build / close; it never dispatches to any other command. Never skip the plan confirmation in `/iflow-plan` unless a hands-off mode was confirmed.
+The core loop is `pick → plan → build → close → cleanup`. `/iflow` runs the next of capture / plan / build / close, and never any other command. Never skip the plan confirmation in `/iflow-plan` unless a hands-off mode was confirmed.
 
 Issue labels can route `/iflow-pick`: `yolo` → `/iflow-run yolo`, `ops` → no-PR close (ops wins over yolo). A `publish` label makes `/iflow-close` bump the version and release after merge.
 
 ## Branch hygiene
 
 - Work on an issue branch `<N>-<short-slug>`, never on the default branch.
-- Before continuing a branch, run `git fetch --prune` and check ahead/behind against `origin/<default>`. PRs are **squash**-merged, so a merged branch looks "ahead" and is stale.
+- PRs are **squash**-merged, so a merged branch looks "ahead" of `origin/<default>` and is stale. Check before you continue on one.
 - After a PR merges, remind the user to run `/iflow-cleanup`. Do not run it automatically.
 - An issue already under `02-partly-solved-issues/` or `03-solved-issues/` has a stale branch. Re-open it only on purpose with `/iflow-pick <N>`.
 
 ## Multi-repo workspaces
 
-When the workspace holds several repos with their own `.issueflows/`, resolve the target repo first (`root:` / `repo:` hints, then `issue-flow agent resolve`, then the `issueflow-workspace.toml` default); ask when ambiguous. Pass `--repo <owner/repo>` to every `gh` call. Lifecycle state is per repository.
+When the workspace holds several repos with their own `.issueflows/`, resolve the target repo first (`root:` / `repo:` hints, then `issue-flow agent resolve`, which `agent brief` includes); ask when ambiguous. Pass `--repo <owner/repo>` to every `gh` call. Lifecycle state is per repository.
 
 ## Optional skills
 
-- **caveman** — terse response style. **On by default here**: reply in caveman style from the first message of every session. Off with "stop caveman" / "normal mode". Code, commits, PRs, security warnings, and destructive-action confirmations are always normal prose.
-- **grill-me** — relentless one-question-at-a-time planning interview. Off until the user asks ("grill me"). Off with "stop grilling".
+- **caveman** — terse replies. **On by default here**: reply in caveman style from the first message of every session. Off with "stop caveman" / "normal mode". Code, commits, PRs, security warnings, and destructive-action confirmations are always normal prose.
+- **grill-me** — planning interview, one question at a time. Off until the user asks ("grill me"). Off with "stop grilling".
 
 ## Knowledge graph
 
-If `graphify-out/GRAPH_REPORT.md` exists, skim it before grepping. Run `graphify query` / `path` / `explain` only when `graphify-out/graph.json` exists. `/iflow-status graph` rebuilds the graph; nothing runs it automatically.
+If `graphify-out/GRAPH_REPORT.md` exists, skim it before grepping. `graphify query` / `path` / `explain` need `graphify-out/graph.json`. The user rebuilds the graph with `/iflow-status graph`.
 
+## How to work
+
+- Follow the steps of a skill in order. Each names a command and what to expect. When the result differs, read the output before you go on.
+- Finish the task. Do not stop halfway, and do not leave a placeholder or a stub. When you cannot finish, say which step failed and show the output.
+- Run a real check before you say that something works: run the command and read the result. Reading the code is not a check.
+- Change only what the issue asks for. When you are not sure what the user wants, ask one question and wait.
 
 <!-- END issue-flow (managed) -->

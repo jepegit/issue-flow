@@ -13,30 +13,14 @@ issue-flow-version: 0.8.0
 
 Create or reshape GitHub issues. Every mode shows what it will create or change and asks before writing to GitHub.
 
-
 **Invoke:** type `iflow issue` in chat, or `/iflow-issue` from the slash menu (`iflow-issue` also works).
 
+### Start
 
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: reasoning** — Prioritize deep thinking and careful trade-offs over speed or token economy.
-
-In Cursor: switch to a thinking-capable model before invoking this step (not Auto-only).
-
-
-
-Keep scope tight to what this step requires.
-
-
-
-
-### Resolve the project root first
-
-Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and `<owner/repo>`, stopping at the first unambiguous answer: explicit `root:<path>` / `repo:<name>` hints; `issue-flow agent resolve [--json]`; the one workspace repo on a `^\d+-` branch; the one `.issueflows/` scaffold in view; the `issueflow-workspace.toml` default (say you used it). Still ambiguous → **stop and ask**. Then use `git -C <project_root>` (or `issue-flow agent … -C <project_root>`) and pass `--repo <owner/repo>` to every `gh` call (`gh repo view` takes the repo positionally).
-
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Pick the mode
 

@@ -1,49 +1,30 @@
 # Run — direct (`/iflow-run direct`)
 
-Read this to **finish one issue with a capable model**: implement, keep the bookkeeping, open the PR, and stop. The invocation is the authorization, whether or not `hands_off` is on. There is no second confirm and no plan Accept.
+Finish one issue without a plan file, open the PR, and stop. The invocation is the authorization, whether or not `hands_off` is on: there is no second confirm and no plan Accept.
 
-## Preflight (stop on any failure)
+## Before you start
 
-1. **Resolve `<N>`.** Use the argument when it is an issue number. Otherwise run `issue-flow agent state --json` and use `focus`. Stop when the number is missing or the repo is ambiguous.
+- **Issue.** Use the number you were given, else `issue` from the brief. Stop when it is missing, or when `issue<N>_*` already lives under `{{ partly_solved_folder }}/` or `{{ solved_folder }}/` (re-open it with `/iflow-pick <N>`).
+- **Branch.** On the default branch, run `issue-flow agent worktree-add <N> --slug <slug> -C <home> --json` and continue in its `path`. Uncommitted files stay behind in home: name them, and stop only when they look like part of this issue. Stop on another issue's branch.
+- **Baseline.** `issue-flow agent verify --json` exits 0. Stop when it fails for a reason the issue does not describe.
+- **Issue text.** When `issue<N>_original.md` is missing, follow `capture.md` in the `iflow-pick` skill, with the new worktree (not home) as `<project_root>`.
 
-2. **Branch.** When the current branch is the default branch and `git status --porcelain` is empty, create the issue worktree with `issue-flow agent worktree-add <N> --slug <slug> -C <home> --json` and continue in the `path` it returns. Stop when the tree is dirty. Stop when the current branch is neither the default branch nor `<N>-<slug>`.
+## Work
 
-3. **Archived issue.** Stop when `issue<N>_*` already lives under `{{ partly_solved_folder }}/` or `{{ solved_folder }}/`. Re-open only through `/iflow-pick <N>`.
-
-4. **Tests up front.** Run `issue-flow agent verify --json`. Stop on exit 1.
-
-## Chain
-
-1. **Capture.** When `issue<N>_original.md` is missing, follow `capture.md` in the `iflow-pick` skill. Skip capture when that file already exists.
-
-2. **Status, not a plan.** Skip `issue<N>_plan.md`. Record decisions in `issue<N>_status.md` as the work proceeds, with `- [ ] Done` until the issue is fully resolved.
-
-3. **Implement.** Read the design note under `{{ issueflows_dir }}/{{ designs_folder }}/` that matches the area. When `graphify-out/graph.json` exists, run `graphify query`, `graphify path`, or `graphify explain` before a broad search. After code edits, run `issue-flow graphify -C <project_root>` (AST `update` only). When graphify is missing or the command exits non-zero, report that once and continue with grep. Prefer `issue-flow agent … --json` when a helper already answers the question.
-
-4. **Tests again.** Run `issue-flow agent verify --json`{% if essential_tests and test_runner == "pytest" %}, which covers the essential suite and every test file this issue changed{% endif %}. Stop on exit 1.
+- Write the acceptance criteria in `issue<N>_status.md` first, with `- [ ] Done`, and record decisions there as you go. Skip `issue<N>_plan.md`.
+- Read the design note under `{{ issueflows_dir }}/{{ designs_folder }}/` that matches the area. When `graphify-out/graph.json` exists, use `graphify query` before a broad search, and run `issue-flow graphify -C <project_root>` after code edits; if graphify fails, say so once and continue.
+- Implement until each criterion has a result and `issue-flow agent verify --json` exits 0{% if essential_tests and test_runner == "pytest" %} (the essential suite and every test file this issue changed){% endif %}.
 {%- if essential_tests and test_runner == "pytest" %}
-   **Registry.** For tests this issue added or changed, write the row in `{{ issueflows_dir }}/{{ designs_folder }}/test-registry.md` (`@pytest.mark.{{ essential_marker }}` or leave unmarked). Whole-suite reclassification stays with `/iflow-status doctor`.
+- Add a row to `{{ issueflows_dir }}/{{ designs_folder }}/test-registry.md` for each test you added (`@pytest.mark.{{ essential_marker }}` or unmarked).
 {%- endif %}
+- **Close** with `/iflow-close stay`: `Changelog` trailers, no edit to `{{ history_file }}`, `issue-flow agent sync-branch --json`, push, and a PR with `Closes #<N>`. Merging and `/iflow-cleanup` wait for the user.
 
-5. **Close.** Follow `/iflow-close` with the yolo token absent, and follow `changelog.md` in the `iflow-close` skill for the trailers. Update the status checkbox, move the `issue<N>_*` group by that checkbox, and add `Changelog`, `Changelog-Date`, and `Changelog-Id` trailers. Leave `{{ history_file }}` unedited and unstaged on the issue branch. Commit, run `issue-flow agent sync-branch --json`, push, and open or update the PR (`Closes #<N>`). Stop with the PR URL. Stay on the issue branch. `/iflow-cleanup` waits for the user.
+## Stop and report
 
-## Stops
+- `verify` returns a `handoff` file: two failed runs of one step. Add what you tried to it; a new session continues from it.
+- The tests or `issue-flow agent sync-branch` fail and the cause is outside this issue, or a conflict in product code remains.
+- The issue leaves out a decision that changes the result, or needs a risky change it does not name: {% include "skills/_risk_triggers.md.j2" %}.
+- A step would delete a branch, rewrite the default branch, or force-push outside `/iflow-close`'s sync.
+- The work is several independent deliverables. Name `/iflow-issue epic` or `/iflow-issue split`.
 
-Stop and report, with no menu, when any of these hold:
-
-- The test gate fails.
-- `issue-flow agent sync-branch` exits 1.
-- The workspace repo is ambiguous.
-- A product-code conflict remains after sync.
-- A step outside `/iflow-close`'s sync would delete a branch, force-push, or rewrite the default branch.
-- The work is several independent deliverables. Name `/iflow-issue epic` or `/iflow-issue split` and stop. This mode creates no children.
-
-## Post-run
-
-Report the PR URL and that the PR is open. The issue branch is still checked out.
-{%- if capable_model %}
-
-## Capable model
-
-The Capable model section of the always-on rule applies to this run.
-{% endif %}
+End with the PR URL, that it is open, and that the issue branch is still checked out.

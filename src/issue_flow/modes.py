@@ -59,7 +59,12 @@ DEFAULT_PUBLISH_LABEL = "publish"
 DEFAULT_CHECKS_WATCH_MINUTES = 15
 
 # Step model/execution directives baked into lifecycle skills at render time.
-DEFAULT_STEP_DIRECTIVES = True
+GUIDANCE_LEAN = "lean"
+GUIDANCE_GUIDED = "guided"
+ALLOWED_GUIDANCE = frozenset({GUIDANCE_LEAN, GUIDANCE_GUIDED})
+# How much the rendered skills spell out: "lean" states goals, limits, and required
+# evidence; "guided" gives numbered steps for smaller models. Gates are identical.
+DEFAULT_GUIDANCE = GUIDANCE_GUIDED
 DEFAULT_MODEL_LABEL_FLOWS = False
 DEFAULT_DEEP_MODEL_LABEL = "deep"
 DEFAULT_FAST_MODEL_LABEL = "fast"
@@ -113,9 +118,6 @@ DEFAULT_AUTO_PLAN = True
 DEFAULT_AUTO_BUILD = True
 # Unattended chain skips up-front confirms. Distinct from scaffolding `mode`.
 DEFAULT_HANDS_OFF = False
-# Prompt posture for Claude Fable 5.2 and similar capable models. Off by
-# default; `issue-flow prep fable` sets it and re-renders skills.
-DEFAULT_CAPABLE_MODEL = False
 DEFAULT_EARLY_PR = False
 DEFAULT_FIX_AUTO_NAME = False
 DEFAULT_LOCKED = False
@@ -612,17 +614,6 @@ def read_checks_watch_minutes(cfg_path: Path) -> int | None:
     return value
 
 
-def read_step_directives(cfg_path: Path) -> bool | None:
-    """Return the persisted ``[issueflow].step_directives`` flag."""
-    if not cfg_path.is_file():
-        return None
-    data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
-    section = data.get("issueflow")
-    if isinstance(section, dict) and "step_directives" in section:
-        return bool(section.get("step_directives"))
-    return None
-
-
 def read_model_label_flows(cfg_path: Path) -> bool | None:
     """Return the persisted ``[issueflow].model_label_flows`` flag."""
     if not cfg_path.is_file():
@@ -689,6 +680,31 @@ def normalize_cycle_nonyolo(value: str | None) -> str | None:
         cleaned = "pr-only"
     if cleaned in ALLOWED_CYCLE_NONYOLO:
         return cleaned
+    return None
+
+
+def normalize_guidance(value: str | None) -> str | None:
+    """Return a valid guidance level, or ``None``."""
+    cleaned = (value or "").strip().lower()
+    return cleaned if cleaned in ALLOWED_GUIDANCE else None
+
+
+def read_guidance(cfg_path: Path) -> str | None:
+    """Return persisted ``[issueflow].guidance``, or ``None`` if unset/invalid.
+
+    Until ``update`` rewrites the file, ``capable_model`` (0.8.0) still counts:
+    ``true`` means ``lean`` and an explicit ``false`` means ``guided``.
+    """
+    if not cfg_path.is_file():
+        return None
+    section = tomllib.loads(cfg_path.read_text(encoding="utf-8")).get("issueflow")
+    if not isinstance(section, dict):
+        return None
+    if "guidance" in section:
+        return normalize_guidance(str(section["guidance"]))
+    capable = section.get("capable_model")
+    if isinstance(capable, bool):
+        return GUIDANCE_LEAN if capable else GUIDANCE_GUIDED
     return None
 
 
@@ -1055,17 +1071,6 @@ def read_hands_off(cfg_path: Path) -> bool | None:
     return None
 
 
-def read_capable_model(cfg_path: Path) -> bool | None:
-    """Return the persisted ``[issueflow].capable_model`` flag."""
-    if not cfg_path.is_file():
-        return None
-    data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
-    section = data.get("issueflow")
-    if isinstance(section, dict) and "capable_model" in section:
-        return bool(section.get("capable_model"))
-    return None
-
-
 def read_early_pr(cfg_path: Path) -> bool | None:
     """Return the persisted ``[issueflow].early_pr`` flag."""
     if not cfg_path.is_file():
@@ -1326,7 +1331,7 @@ def write_default_config(
     ops_label: str = DEFAULT_OPS_LABEL,
     publish_label: str = DEFAULT_PUBLISH_LABEL,
     checks_watch_minutes: int = DEFAULT_CHECKS_WATCH_MINUTES,
-    step_directives: bool = DEFAULT_STEP_DIRECTIVES,
+    guidance: str = DEFAULT_GUIDANCE,
     model_label_flows: bool = DEFAULT_MODEL_LABEL_FLOWS,
     deep_model_label: str = DEFAULT_DEEP_MODEL_LABEL,
     fast_model_label: str = DEFAULT_FAST_MODEL_LABEL,
@@ -1355,7 +1360,6 @@ def write_default_config(
     auto_plan: bool = DEFAULT_AUTO_PLAN,
     auto_build: bool = DEFAULT_AUTO_BUILD,
     hands_off: bool = DEFAULT_HANDS_OFF,
-    capable_model: bool = DEFAULT_CAPABLE_MODEL,
     early_pr: bool = DEFAULT_EARLY_PR,
     fix_auto_name: bool = DEFAULT_FIX_AUTO_NAME,
     locked: bool = DEFAULT_LOCKED,
@@ -1410,7 +1414,7 @@ def write_default_config(
         section["ops_label"] = ops_label
         section["publish_label"] = publish_label
         section["checks_watch_minutes"] = checks_watch_minutes
-        section["step_directives"] = step_directives
+        section["guidance"] = guidance
         section["model_label_flows"] = model_label_flows
         section["deep_model_label"] = deep_model_label
         section["fast_model_label"] = fast_model_label
@@ -1439,7 +1443,6 @@ def write_default_config(
         section["auto_plan"] = auto_plan
         section["auto_build"] = auto_build
         section["hands_off"] = hands_off
-        section["capable_model"] = capable_model
         section["early_pr"] = early_pr
         section["fix_auto_name"] = fix_auto_name
         section["locked"] = locked
@@ -1478,7 +1481,7 @@ def write_default_config(
             ops_label,
             publish_label,
             checks_watch_minutes,
-            step_directives,
+            guidance,
             model_label_flows,
             deep_model_label,
             fast_model_label,
@@ -1507,7 +1510,6 @@ def write_default_config(
             auto_plan,
             auto_build,
             hands_off,
-            capable_model,
             early_pr,
             fix_auto_name,
             locked,
@@ -1554,7 +1556,7 @@ def _commented_issueflow_table(
     ops_label: str,
     publish_label: str,
     checks_watch_minutes: int,
-    step_directives: bool,
+    guidance: str,
     model_label_flows: bool,
     deep_model_label: str,
     fast_model_label: str,
@@ -1583,7 +1585,6 @@ def _commented_issueflow_table(
     auto_plan: bool,
     auto_build: bool,
     hands_off: bool,
-    capable_model: bool,
     early_pr: bool,
     fix_auto_name: bool,
     locked: bool,
@@ -1672,11 +1673,13 @@ def _commented_issueflow_table(
     table.add(tomlkit.nl())
     table.add(
         tomlkit.comment(
-            "Bake MODEL & EXECUTION DIRECTIVE sections into lifecycle skills "
-            "(true/false). Re-run 'issue-flow update' after changing."
+            "How much the skills spell out: 'guided' (numbered steps, works for "
+            "smaller models) or 'lean' (goals, limits, and required evidence, for "
+            "frontier models). The checks are the same. Change it with "
+            "'issue-flow guidance lean|guided'."
         )
     )
-    table["step_directives"] = step_directives
+    table["guidance"] = guidance
     table.add(tomlkit.nl())
     table.add(
         tomlkit.comment(
@@ -1882,17 +1885,6 @@ def _commented_issueflow_table(
         )
     )
     table["hands_off"] = hands_off
-    table.add(
-        tomlkit.comment(
-            "When true, rendered skills follow the Claude Fable 5.2 prompting "
-            "posture (same posture for similar capable models): finish the "
-            "task, one-line progress, a recap that stands alone, and bookkeeping "
-            "steps leave effort at the editor setting. Set with "
-            "'issue-flow prep fable' (also turns caveman_default off) or "
-            "'issue-flow prep off'. Default false. Re-renders skills."
-        )
-    )
-    table["capable_model"] = capable_model
     table.add(
         tomlkit.comment(
             "When true, /iflow-build opens a draft PR after the first push "

@@ -18,6 +18,7 @@ top where useful.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,15 @@ def get_profile(editor_id: str) -> EditorProfile:
         raise ValueError(
             f"Unknown editor {editor_id!r}. Choose one of: {known} (or 'all')."
         ) from None
+
+
+def scaffolded_editors(project_root: Path) -> list[str]:
+    """Ids of the editors that already have issue-flow skills in this project."""
+    return [
+        editor_id
+        for editor_id, profile in EDITORS.items()
+        if (project_root / profile.agent_dir / "skills/iflow/SKILL.md").is_file()
+    ]
 
 
 def resolve_editors(selected: list[str] | None) -> list[EditorProfile]:

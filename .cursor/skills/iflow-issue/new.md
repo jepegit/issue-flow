@@ -38,21 +38,16 @@ gh issue create --repo owner/repo --title "title" --body-file body.md
 
 Bash accepts the same `--body-file` / `-F` flags. Use that pattern for every multi-line body.
 
-
 ### Phase 2 — optional lifecycle setup
 
 5. **Offer branch + init (default path).** Ask whether to start work now. On yes (require a clean tree; if dirty, stop and ask to commit/stash):
    - Slug from the title (kebab-case); branch `<N>-<slug>`. Confirm a non-obvious slug.
 
-**Worktree-first start (default).** After the dirty-tree gate and slug confirm — unless the user passed `inplace` / `no worktree`, or ops chose stay-on-current/default:
+**Worktree-first start (default).** `inplace` / `no worktree` uses `git switch -c <N>-<slug>` instead.
 
-1. Home stays on the **default** branch. `git fetch --prune`; the issue branch is created by `worktree-add` in step 3.
-2. Run `issue-flow agent default-sync --json -C <home>`. If `action` is `even` or `ff_only`, `git pull --ff-only`. If home is ahead or diverged, **print** the classification and **still continue**: starting work proceeds whether or not home is ff-able.
-3. `issue-flow agent worktree-add <N> --slug <slug> -C <home> --json` — use the `path` it returns: `../<repo>-<N>` by default, or `<worktrees_dir>/<repo>-<N>` when a common worktrees folder is configured (`location` in the payload says which rule applied; a `location_note` explains a fallback). Starts from fetched `origin/<default>`, not local default HEAD. On error, **stop and ask** before any inplace fallback.
-4. `issue-flow agent open-workspace <path> --json` (print-only). Tell the user the worktree path; opening a window is their call.
-5. Capture the issue (`capture.md` in the `iflow-pick` skill) and run later plan/build/close with `-C <worktree-path>`. Continue the session in that folder.
-6. Token `inplace` / `no worktree` keeps legacy `git switch -c <N>-<slug>` on home. Token `worktree` is a no-op when `worktree_first` is already on.
-
+1. Home stays on the default branch. Run `git fetch --prune`, then `issue-flow agent default-sync --json -C <home>`. On `even` or `ff_only`, `git pull --ff-only`; otherwise print the classification. Starting work proceeds whether or not home is ff-able.
+2. Run `issue-flow agent worktree-add <N> --slug <slug> -C <home> --json`. It branches from `origin/<default>`. On error, **stop and ask** before any inplace fallback.
+3. Tell the user the returned `path` and continue there. Pass `-C <path>` to later commands.
 
    - On a non-default **home** branch → **ask** whether to FF/switch home to default first (required for worktree-add) or use `inplace` from current.
    - Capture `<N>` by following `capture.md` in the `iflow-pick` skill folder, with `-C <worktree>` (or home if `inplace`).

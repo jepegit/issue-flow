@@ -212,8 +212,8 @@ def test_init_start_skill_documents_toolbox_and_upfront_status(tmp_path: Path) -
     run_init(tmp_path)
     content = _bundle(tmp_path / ".cursor" / "skills" / "iflow-build")
     assert "00-tools" in content
-    # Status file is seeded before code, not just at close.
-    assert "Seed the status file up front" in content
+    # The status file exists before code does, not just at close.
+    assert content.index("Create the status file") < content.index("Do one step")
 
 
 def test_init_plan_skill_documents_toolbox_prior_art(tmp_path: Path) -> None:
@@ -459,7 +459,7 @@ def test_init_pick_skill_prefers_active_epic(tmp_path: Path) -> None:
     """iflow-pick should source an active epic's current-stage candidates."""
     run_init(tmp_path)
     content = _bundle(tmp_path / ".cursor" / "skills" / "iflow-pick")
-    assert "Active epic" in content
+    assert "for an active plan" in content
     assert "issue-flow agent epic-status" in content
     assert "next_candidates" in content
 
@@ -469,7 +469,7 @@ def test_init_pick_skill_documents_label_hard_filter(tmp_path: Path) -> None:
     run_init(tmp_path)
     skill = _bundle(tmp_path / ".cursor" / "skills" / "iflow-pick")
     assert "`label:<L>`" in skill
-    assert "hard filter" in skill.lower()
+    assert "stop when there are none" in skill
     assert "--label" in skill
     assert "/iflow-run cycle label:" in skill
     docs = (tmp_path / "docs" / "issue-workflow.md").read_text(encoding="utf-8")
@@ -620,9 +620,8 @@ def test_init_cleanup_removes_worktree_before_branch_delete(tmp_path: Path) -> N
 def test_init_close_skill_skips_switchback_in_worktree(tmp_path: Path) -> None:
     run_init(tmp_path)
     content = _bundle(tmp_path / ".cursor" / "skills" / "iflow-close")
-    assert "in_worktree" in content
+    assert "in a linked worktree" in content
     assert "worktree-remove" in content
-    assert "auto_remove_worktree" in content
 
 
 def test_init_cycle_skill_has_state_file_resume_and_onfail(tmp_path: Path) -> None:
@@ -684,7 +683,7 @@ def test_init_issue_close_documents_uncommitted_and_branch_reminder(
     run_init(tmp_path)
     content = _bundle(tmp_path / ".cursor" / "skills" / "iflow-close")
     assert "git status" in content
-    assert "not relevant" in content
+    assert "does not belong to this issue" in content
     assert "issue branch" in content
     assert "stay on branch" in content
     assert "don't switch" in content
@@ -714,12 +713,12 @@ def test_init_close_skill_documents_sync_before_merge(tmp_path: Path) -> None:
 
 
 def test_init_history_skill_documents_keep_both_rule(tmp_path: Path) -> None:
-    """The changelog skill owns the one documented keep-both ordering."""
+    """The sync file owns the one documented keep-both ordering."""
     run_init(tmp_path)
     content = (
-        tmp_path / ".cursor" / "skills" / "iflow-close" / "changelog.md"
+        tmp_path / ".cursor" / "skills" / "iflow-close" / "sync.md"
     ).read_text(encoding="utf-8")
-    assert "keep both" in content.lower()
+    assert "keep-both" in content.lower()
     assert "last" in content
     assert "issue-flow agent sync-branch" in content
 
@@ -808,9 +807,8 @@ def test_init_issue_capture_documents_branch_inference(tmp_path: Path) -> None:
     content = (tmp_path / ".cursor" / "skills" / "iflow-pick" / "capture.md").read_text(
         encoding="utf-8"
     )
-    assert "git -C <project_root> branch --show-current" in content
-    assert "You have not provided an issue reference" in content
-    assert "issue-style branch" in content
+    assert "number at the start of the branch name" in content
+    assert "after the user confirms it" in content
 
 
 def test_init_issue_init_is_harness_cold_start(tmp_path: Path) -> None:

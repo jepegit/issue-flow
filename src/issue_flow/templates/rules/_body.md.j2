@@ -1,36 +1,35 @@
 # Issue-flow
 
-This project tracks GitHub issues with issue-flow. Each `iflow-*` skill holds its own instructions; read a skill only when it is invoked.
+This project tracks GitHub issues with issue-flow. Read an `iflow-*` skill only when it is invoked.
 
 ## Running Python
 
-Follow the project's documented toolchain (README, `AGENTS.md`, `pyproject.toml`, `environment.yml`, CI). Never call bare `python`: use the project's runner (`uv run …` by default, `conda run -n <env> …` for conda projects, `poetry run …` for poetry). In a uv project, manage dependencies with `uv add` / `uv remove` / `uv sync`, not `pip`.
+Never call bare `python`: use the project's documented runner (`uv run …` by default, `conda run -n <env> …`, or `poetry run …`). In a uv project, manage dependencies with `uv add` / `uv remove` / `uv sync`, not `pip`.
 
 ## Tracking layout
 
 Under `{{ issueflows_dir }}/`:
 
-- `{{ tools_folder }}/` — reusable helper scripts; `README.md` is the index. Check it before writing a one-off helper, and add useful tools back.
+- `{{ tools_folder }}/` — reusable helper scripts, listed in `README.md`. Check it before you write one, and add useful ones.
 - `{{ current_issues_folder }}/` — the focus issue only: `issue<N>_original.md`, `issue<N>_plan.md`, `issue<N>_status.md`.
 - `{{ partly_solved_folder }}/` — parked work. `{{ solved_folder }}/` — finished work.
 - `{{ designs_folder }}/` — durable design docs; `this-project.md` is the project brief.
 - `{{ epics_folder }}/` — staged epic plans (`epic<N>_plan.md`).
 
-- After each iteration, update `issue<N>_status.md` (done, current state, remaining work) with an explicit checkbox: `- [x] Done` when fully resolved, `- [ ] Done` otherwise. Other steps route files by that checkbox.
-- Finished issues move to `{{ solved_folder }}/`, unfinished ones to `{{ partly_solved_folder }}/`.
-- Before planning or building, read `{{ designs_folder }}/this-project.md` if present and skim `{{ designs_folder }}/` for relevant docs. Record non-trivial design decisions there (context, decision, alternatives, issue link).
+- Keep `issue<N>_status.md` current with one checkbox: `- [x] Done` when fully resolved, `- [ ] Done` otherwise. Other steps route files by it.
+- Before planning or building, read `{{ designs_folder }}/this-project.md` and the design docs that match. Record design decisions there (context, decision, alternatives, issue link).
 
 ## Commands
 
-Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step>` or `/iflow <step>`). A message that **starts with** one of these forms invokes the `iflow-<step>` skill with the trailing text as its arguments; plain `iflow` runs the dispatcher. Mid-sentence mentions are not invocations.
+Invoke as `/iflow-<step>` or in chat as `iflow <step> [args]` (also `iflow-<step>`). A message that **starts with** one of these forms invokes that skill with the rest as its arguments; plain `iflow` runs the dispatcher. Mentions mid-sentence do not count.
 
 | Command | Purpose |
 |---|---|
 {% for row in command_rows %}| `{{ row[0] }}` | {{ row[1] }} |
 {% endfor -%}
 
-The core loop is `pick → plan → build → close → cleanup`. `/iflow` detects the focus issue's state and dispatches to the next of capture / plan / build / close; it never dispatches to any other command. {% if capable_model %}`/iflow-plan` waits for Accept. Skip that wait when a hands-off mode was confirmed, or when the run is `/iflow-run direct`.{% else %}Never skip the plan confirmation in `/iflow-plan` unless a hands-off mode was confirmed.{% endif %}
-{%- if label_flows and "iflow_pick" in included_skills %}
+The core loop is `pick → plan → build → close → cleanup`. `/iflow` runs the next of capture / plan / build / close, and never any other command. {% if guidance == "lean" %}`/iflow-plan` waits for Accept when the plan has an open question or a risky change; a confirmed hands-off mode and `/iflow-run direct` keep their own rules.{% else %}Never skip the plan confirmation in `/iflow-plan` unless a hands-off mode was confirmed.{% endif %}
+{%- if label_flows and guidance != "lean" and "iflow_pick" in included_skills %}
 
 Issue labels can route `/iflow-pick`: `{{ yolo_label }}` → `/iflow-run yolo`, `{{ ops_label }}` → no-PR close (ops wins over yolo). A `{{ publish_label }}` label makes `/iflow-close` bump the version and release after merge.
 {%- endif %}
@@ -38,38 +37,43 @@ Issue labels can route `/iflow-pick`: `{{ yolo_label }}` → `/iflow-run yolo`, 
 ## Branch hygiene
 
 - Work on an issue branch `<N>-<short-slug>`, never on the default branch.
-- Before continuing a branch, run `git fetch --prune` and check ahead/behind against `origin/<default>`. PRs are **{{ pr_merge_method }}**-merged, so a merged branch looks "ahead" and is stale.
+- PRs are **{{ pr_merge_method }}**-merged, so a merged branch looks "ahead" of `origin/<default>` and is stale. Check before you continue on one.
 {% if auto_cleanup %}- `auto_cleanup = true`: after a PR merges, run `/iflow-cleanup`.
 {% elif remind_cleanup %}- After a PR merges, remind the user to run `/iflow-cleanup`. Do not run it automatically.
-{% endif %}- An issue already under `{{ partly_solved_folder }}/` or `{{ solved_folder }}/` has a stale branch. Re-open it only on purpose with `/iflow-pick <N>`.
-
+{% endif %}{% if guidance != "lean" %}- An issue already under `{{ partly_solved_folder }}/` or `{{ solved_folder }}/` has a stale branch. Re-open it only on purpose with `/iflow-pick <N>`.
+{% endif %}
+{% if guidance != "lean" %}
 ## Multi-repo workspaces
 
-When the workspace holds several repos with their own `{{ issueflows_dir }}/`, resolve the target repo first (`root:` / `repo:` hints, then `issue-flow agent resolve`, then the `issueflow-workspace.toml` default); ask when ambiguous. Pass `--repo <owner/repo>` to every `gh` call. Lifecycle state is per repository.
+When the workspace holds several repos with their own `{{ issueflows_dir }}/`, resolve the target repo first (`root:` / `repo:` hints, then `issue-flow agent resolve`, which `agent brief` includes); ask when ambiguous. Pass `--repo <owner/repo>` to every `gh` call. Lifecycle state is per repository.
+{%- endif %}
 {%- if "caveman" in included_skills or "grill_me" in included_skills or pstack_skills %}
 
 ## Optional skills
 {% if "caveman" in included_skills %}
-- **caveman** — terse response style.{% if caveman_default %} **On by default here**: reply in caveman style from the first message of every session.{% else %} Off until the user asks ("caveman", "be terse").{% endif %} Off with "stop caveman" / "normal mode". Code, commits, PRs, security warnings, and destructive-action confirmations are always normal prose.
+- **caveman** — terse replies.{% if caveman_default %} **On by default here**: reply in caveman style from the first message of every session.{% else %} Off until the user asks ("caveman", "be terse").{% endif %} Off with "stop caveman" / "normal mode". Code, commits, PRs, security warnings, and destructive-action confirmations are always normal prose.
 {%- endif %}{% if "grill_me" in included_skills %}
-- **grill-me** — relentless one-question-at-a-time planning interview.{% if grill_me_default %} **On by default during `/iflow-plan` here.**{% else %} Off until the user asks ("grill me").{% endif %} Off with "stop grilling".
+- **grill-me** — planning interview, one question at a time.{% if grill_me_default %} **On by default during `/iflow-plan` here.**{% else %} Off until the user asks ("grill me").{% endif %} Off with "stop grilling".
 {%- endif %}{% if pstack_skills %}
 - **pstack** ({{ pstack_skills | join(", ") }}) — user-invoked only (`/<name>`); lifecycle skills may suggest them, never run them.
 {%- endif %}
 {%- endif %}
-{%- if suggest_graphify %}
+{%- if suggest_graphify and guidance != "lean" %}
 
 ## Knowledge graph
 
-If `graphify-out/GRAPH_REPORT.md` exists, skim it before grepping. Run `graphify query` / `path` / `explain` only when `graphify-out/graph.json` exists. `/iflow-status graph` rebuilds the graph; nothing runs it automatically.
+If `graphify-out/GRAPH_REPORT.md` exists, skim it before grepping. `graphify query` / `path` / `explain` need `graphify-out/graph.json`. The user rebuilds the graph with `/iflow-status graph`.
 {% endif %}
-{%- if capable_model %}
 
-## Capable model
+## How to work
 
-This repo is prepared for Claude Fable 5.2 and similar models.
+{% if guidance == "lean" %}
+Skills state the goal, the limits, and the evidence; how to get there is up to you. Finish what was asked, and continue with what does not depend on an open question. Work through ordinary obstacles (an error, a timeout) yourself. Leave a deliberate block in place, and confirm destructive actions first.
 
-Finish the work the user asked for. A status note is welcome. Continue any part that is independent of an open question. On an ordinary obstacle (an error, a timeout, a locked file, an empty result, or a failing tool), diagnose it, and when it is not a real blocker, work through it: wait and retry, fix the request, or use another tool. A deliberate blocker stays untouched. Say what you found, then look for another safe way to finish. Risky or destructive actions still wait for confirmation.
-
-Before the first tool call, say in one line what you are about to do. Every few tool calls, give a one-line update. End a long turn with a recap that stands alone: what you found, what you did, and what is next. Write that recap in short sentences for a reader who missed the tool calls. Put the key points in the first sentences. Use the same word for the same thing.
+Before you say that something works, run a command that shows it, and report what you did not check. End long work with a recap that stands alone: what you found, what you did, and what is next.
+{% else %}
+- Follow the steps of a skill in order. Each names a command and what to expect. When the result differs, read the output before you go on.
+- Finish the task. Do not stop halfway, and do not leave a placeholder or a stub. When you cannot finish, say which step failed and show the output.
+- Run a real check before you say that something works: run the command and read the result. Reading the code is not a check.
+- Change only what the issue asks for. When you are not sure what the user wants, ask one question and wait.
 {% endif %}

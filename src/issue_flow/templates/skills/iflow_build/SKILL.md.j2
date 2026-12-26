@@ -1,78 +1,71 @@
 ---
 name: iflow-build
 description: >-
-  Implements the confirmed plan for the focus issue using the project's
-  documented conventions.
+  Implements the plan for the focus issue and shows evidence that each
+  acceptance criterion holds.
 disable-model-invocation: true
 ---
 
 # issue-flow — issue build (`/iflow-build`)
 
-Follow this skill to **begin implementation** from issue notes and project rules. Planning itself lives in `/iflow-plan`; this skill is implementation-only. Stay aligned with `{{ agent_dir }}/rules/issueflow-rules.mdc` when present.
+
+{% set current = issueflows_dir ~ "/" ~ current_issues_folder %}
+Implement the plan for the focus issue. The result is code whose tests pass and a status file that says what is done.
 
 {% set iflow_step = "build" %}
 {% include "skills/_invocation_forms.md.j2" %}
 
-{% include "skills/_model_directive.md.j2" %}
+{% include "skills/_start.md.j2" %}
 
-{% include "skills/_resolve_project_root.md.j2" %}
-## Early PR tokens (command input)
+{% if guidance == "lean" %}
+## Work
 
-- **`early`** or **`pr`** → open a draft PR during this build after the first successful push (force on for this run).
-- **`noearly`** → skip early PR for this run even when `[issueflow].early_pr` is true.
-- Precedence: trailing token > baked `early_pr` (currently **{{ early_pr }}**) > default `false`.
+- **Need a plan.** `issue<N>_plan.md` sets the scope. Without one, follow `/iflow-plan` first, or go on without it when the user says so and note that in the status file.
+- **Branch.** On the default branch, or on a stale branch (`stale_branch`), create or switch to `<N>-<slug>` before editing.
+- **Tidy.** `issue-flow agent sweep --except <N>` archives other issues' files.
+- **Status file.** Keep `{{ current }}/issue<N>_status.md` current: `- [ ] Done`, what is done, what remains, and decisions you made.
+- **Implement** the smallest change that meets every acceptance criterion, in the style of the code around it. Read **`### Prior art`** in the plan before you write a new module. Save a reusable helper in `{{ issueflows_dir }}/{{ tools_folder }}/` and list it in its `README.md`.
 
-## Instructions
+## Evidence
 
-> **CLI fast path (optional).** If the `issue-flow` CLI is on `PATH`, use
-> `issue-flow agent preflight` for the branch status preflight (step 2) and
-> `issue-flow agent sweep --except <N>` for the stale sweep (step 3; add
-> `--dry-run` to preview). The CLI is optional: if it is missing or errors,
-> fall back to the manual instructions below.
+- `issue-flow agent verify --json` exits 0, and you ran the command each acceptance criterion names.
+- Every criterion has its result in the status file. State what you did not check.
 
-1. **Select the issue** — Read `{{ issueflows_dir }}/{{ current_issues_folder }}/`. If there is no `*_original.md` (or multiple ambiguous groups), **stop** and ask which issue to use.
+## Stop and ask
 
-2. **Branch status preflight** (non-destructive) — Detect the default branch (prefer `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, else `git symbolic-ref --quiet --short refs/remotes/origin/HEAD`, else `main`). Run `git fetch --prune`. Report current branch, clean/dirty working tree, and ahead/behind counts vs `origin/<default>`. If on the default branch, propose creating an issue branch (`git switch -c <N>-<short-slug>`); ask before running. If the current branch matches `^(\d+)-.+` and files for that issue now live in `{{ issueflows_dir }}/{{ partly_solved_folder }}/` or `{{ issueflows_dir }}/{{ solved_folder }}/`, warn the branch looks stale and ask whether to switch back before continuing. If the branch is neither default nor an issue-style branch, warn and ask whether to continue.
+- The work needs a decision the plan does not cover, or a risky change it does not name: {% include "skills/_risk_triggers.md.j2" %}.
+- The plan is wrong. Say what you found and propose the change.
+- `verify` returns a `handoff` file (two failed runs of one step). Add what you tried and stop; a new session continues from it.
+{% else %}
+## Steps
 
-3. **Sweep stale current issues** (auto-safe) — Group files in `{{ issueflows_dir }}/{{ current_issues_folder }}/` by `issueNN_` prefix. For every group **other than the focus issue**, move the whole group to `{{ issueflows_dir }}/{{ solved_folder }}/` if any of its status files contains `- [x] Done` (case-insensitive on `done`), otherwise move it to `{{ issueflows_dir }}/{{ partly_solved_folder }}/`. Report every move.
+1. **Check the plan.** Read `issue<N>_plan.md` and the design docs in `{{ issueflows_dir }}/{{ designs_folder }}/` that match it. If it is missing, ask the user to choose: run `/iflow-plan` now, go on without a plan (note it in the status file), or stop.
+2. **Check the branch.** The brief gives `on_default_branch`, `clean`, and `stale_branch`. On the default branch, propose `git switch -c <N>-<slug>` and ask. On a stale branch, warn and ask. When uncommitted files do not belong to this issue, name them and leave them alone.
+3. **Sweep stale current issues.** Run `issue-flow agent sweep --except <N>`. Expect a list of moved files, or none. This is the only folder move in this step.
+4. **Create the status file** `{{ current }}/issue<N>_status.md` when missing: `- [ ] Done`, **What's done**, **Remaining work**.
+5. **Do one step of the plan.** Read **`### Prior art`** first and reuse what it lists. Keep the change small and match the code around it. Before you write a helper script, check `{{ issueflows_dir }}/{{ tools_folder }}/README.md`; add a reusable one there.
+6. **Run that step's check** from the plan and compare with the expected result. Run it for real: reading the code is not a check. Fix the cause of a failure, not the test, unless the issue shows that the test is wrong.
+7. **Update the status file:** move the step to **What's done**. Repeat 5 to 7 until no plan step is left.
+8. **Run all tests:** `issue-flow agent verify --json`. Expect exit 0. If it fails, read the output, fix the cause, and run it again. When the result names a `handoff` file, stop trying: fill in **What was tried** and **What to do next** in that file, and tell the user to start a new session (a stronger model may help) with `/iflow-build`.
+9. **Compare with the acceptance criteria.** For each one, write the command you ran and its result in the status file. A criterion without a result is remaining work.
 
-4. **Plan precondition** — Look for `issue<N>_plan.md` in `{{ issueflows_dir }}/{{ current_issues_folder }}/`.
-   - **Plan present:** read it and treat it as the source of truth for scope and approach. Before writing new modules, read **`### Prior art`** under **`## Constraints`** if present (skip if absent or it says "None found").
-   - **Plan missing:** ask the user to choose one of:
-     - **Run `/iflow-plan` now**, then continue into implementation after they confirm the plan.
-     - **Proceed without a plan** — add a short `- Skipped /iflow-plan on <date>` note to `issue<N>_status.md` and continue.
-     - **Abort.**
+Stop and ask when the plan is wrong, or when the work needs a risky change it does not name: {% include "skills/_risk_triggers.md.j2" %}.
+{% endif %}
 
-5. **Seed the status file up front** — Before writing code, create `issue<N>_status.md` under `{{ issueflows_dir }}/{{ current_issues_folder }}/` (if missing) with an unchecked `- [ ] Done` checkbox and short **What's done** / **Remaining work** sections. It is a living document that should exist *during* the work, not only at `/iflow-close`.
+## Project conventions
 
-6. **Implement** — Execute the plan (or the explicitly-acknowledged plan-less path). Prefer minimal, focused diffs. Match existing code style and tooling.
-
-7. **Project conventions**
-   - Use the project's **documented Python toolchain**, not bare `python`. Default to `uv run` (scripts, pytest, tools) and `uv add` / `uv remove` / `uv sync` for dependencies, **unless** the project documents otherwise — e.g. a conda project runs scripts and `pytest` inside the **activated conda environment** (`conda activate <env>` or `conda run -n <env> …`). Honour existing project rules over these defaults.
-{% if ruff_autofix %}   - **Ruff (when present).** If the project uses ruff (`[tool.ruff]` in `pyproject.toml`, ruff in dev dependencies, or `{{ issueflows_dir }}/{{ designs_folder }}/python-quality-tools.md` exists), run auto-fix lint after substantive code changes — e.g. `uv run ruff check --fix …` then `uv run ruff format …` (match paths to what the project documents).
-{% endif %}   - **Toolbox** — Before writing a one-off helper script, check `{{ issueflows_dir }}/{{ tools_folder }}/` (start with its `README.md` index) for an existing tool. If you build something reusable during this issue, save it into `{{ issueflows_dir }}/{{ tools_folder }}/` and add a one-line entry to that README's index (name, what it does, when to use it) for the next agent.
-   - If `{{ issueflows_dir }}/{{ designs_folder }}/this-project.md` exists, read it for project-specific context before implementing; then skim relevant design docs under `{{ issueflows_dir }}/{{ designs_folder }}/`.
-{% if "pstack_tdd" in included_skills %}   - **TDD (pstack, optional).** When the issue is a bug with a cheap local test path, *suggest* the `tdd` skill (`{{ agent_dir }}/skills/tdd/SKILL.md`): a failing regression test first, then the fix. Run it only when the user agrees.
-{% endif %}{% if suggest_graphify %}   - **Knowledge graph (optional).** If `graphify-out/GRAPH_REPORT.md` exists, skim it before grepping — god-nodes and surprising connections often point at the files you'll touch. If structure changed materially since the last build, *suggest* `/iflow-status graph` for the user to run. If `graphify-out/` is absent, ignore this bullet.
-{% endif %}{%- if essential_tests and essential_review in ("build", "both") %}
-   - **Essential tests** (`essential_tests = true`, `essential_review = {{ essential_review }}`): when adding or changing tests, follow the review below before hand-off.
+{% if ruff_autofix %}- **Ruff,** when the project uses it: `ruff check --fix` and `ruff format` on what you changed, through the runner.
+{% endif %}{% if "pstack_tdd" in included_skills %}- **TDD (pstack, optional).** For a bug with a cheap test, *suggest* the `tdd` skill (`{{ agent_dir }}/skills/tdd/SKILL.md`): a failing test first. Run it only when the user agrees.
+{% endif %}{% if suggest_graphify %}- **Knowledge graph (optional).** If `graphify-out/GRAPH_REPORT.md` exists, skim it before grepping. After a large structural change, *suggest* `/iflow-status graph` for the user to run.
+{% endif %}- **Early PR tokens:** `early` / `pr` open a draft PR during the build, `noearly` does not; `early_pr` is currently **{{ early_pr }}**. When on, follow `early.md` in this skill folder after the first push.
+{% if essential_tests and essential_review in ("build", "both") %}
 {% include "skills/_essential_tests_review.md.j2" %}
-{%- endif %}   - As you iterate, re-read and keep `issue<N>_status.md` current — move items between **What's done** and **Remaining work**, leaving `- [ ] Done` unchecked until fully resolved.
+{% endif %}
 
-8. **Early pull request (optional)** — After the **first successful push** of the issue branch (or when the branch already has a remote tip and no open PR), decide whether to open a PR now using the Early PR tokens above. When early PR is on:
-   - Require an issue-style branch matching `^\d+-.+` with a remote tracking ref.
-   - Always pass `--repo <owner/repo>`. **List before create:** `gh pr list --repo <owner/repo> --head <branch> --state open --json number,url,title,isDraft`. If an open PR exists, note it and skip creating a second one.
-   - Otherwise create a **draft**: `gh pr create --draft --repo <owner/repo> …` with a WIP-friendly body and **`Refs #N`** (not `Closes #N` yet). {% include "skills/_gh_body_file_short.md.j2" %}
-   - Record `PR: <url> (#<n>, draft)` in `issue<N>_status.md`.
-   - Leave `{{ history_file }}` to `/iflow-close`, which owns the changelog bullet (even while a draft PR exists).
-
-9. **Hand off** — When the implementation is ready to ship:{% if auto_close and "iflow_close" in included_skills %} follow `{{ agent_dir }}/skills/iflow-close/SKILL.md` immediately (forward any trailing `bump`/`patch`/`minor`/`major` / `stay` / `nohistory` / `draft` tokens). Close keeps its own confirms — this flag only skips the "please run `/iflow-close`" pause. If work is **not** ready (failing tests, open remaining work, user asked to park), stop and report, or use `/iflow-pause`, instead of chaining.{% else %} tell the user to run `/iflow-close` (optionally with `bump`/`patch`/`minor`/`major`).{% endif %} Parking work mid-stream goes through `/iflow-pause`.
-
-10. **Reporting** — Summarize what changed, what remains, and where the issue docs live. Include any branch warnings from step 2, any group moves from step 3, whether an early PR was opened/reused, and whether the plan was followed or explicitly skipped.
-
-## Constraints
-
-- Treat `*_original.md` as the read-only source of requirements unless the user asks to edit it.
-- The stale sweep in step 3 is the **only** automatic folder move `/iflow-build` performs, and it moves only non-focus groups.
-- Leave git branches in place: never delete or force-update them from `/iflow-build`.
-- Read `issue<N>_plan.md` only; plan changes go through `/iflow-plan`.
+## Hand off
+{% if auto_close and "iflow_close" in included_skills %}
+When the evidence is complete, follow `{{ agent_dir }}/skills/iflow-close/SKILL.md` and forward its tokens. When it is not, report what is missing and stop.
+{% else %}
+When the evidence is complete, tell the user to run `/iflow-close`.
+{% endif %}
+Report what changed, the evidence, and what remains. `/iflow-pause` parks unfinished work. Plan changes go through `/iflow-plan`, and `*_original.md` stays as it is.

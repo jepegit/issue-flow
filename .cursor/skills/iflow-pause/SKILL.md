@@ -11,29 +11,14 @@ issue-flow-version: 0.8.0
 
 Follow this skill to **park work on the current issue** without closing it. The issue is **not** done — this is not `/iflow-close`.
 
-
 **Invoke:** type `iflow pause` in chat, or `/iflow-pause` from the slash menu (`iflow-pause` also works).
 
+### Start
 
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: economy** — Prioritize speed and token economy over deep reasoning.
-
-In Cursor: use **Auto** or a fast model before invoking this step.
-
-
-
-Keep scope tight to what this step requires.
-
-
-
-
-### Resolve the project root first
-
-Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and `<owner/repo>`, stopping at the first unambiguous answer: explicit `root:<path>` / `repo:<name>` hints; `issue-flow agent resolve [--json]`; the one workspace repo on a `^\d+-` branch; the one `.issueflows/` scaffold in view; the `issueflow-workspace.toml` default (say you used it). Still ambiguous → **stop and ask**. Then use `git -C <project_root>` (or `issue-flow agent … -C <project_root>`) and pass `--repo <owner/repo>` to every `gh` call (`gh repo view` takes the repo positionally).
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Instructions
 

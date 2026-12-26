@@ -11,29 +11,14 @@ issue-flow-version: 0.8.0
 
 Run **the right next step**: detect state and route to `/iflow-pick <N>` (capture), `/iflow-plan`, `/iflow-build`, or `/iflow-close`, forwarding trailing args verbatim. Every other command runs only when the user types it.
 
-
 **Invoke:** type `iflow` in chat, or `/iflow` from the slash menu.
 
+### Start
 
-
-
-### MODEL & EXECUTION DIRECTIVE
-
-
-**Profile: economy** — Prioritize speed and token economy over deep reasoning.
-
-In Cursor: use **Auto** or a fast model before invoking this step.
-
-
-
-Keep scope tight to what this step requires.
-
-
-
-
-### Resolve the project root first
-
-Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and `<owner/repo>`, stopping at the first unambiguous answer: explicit `root:<path>` / `repo:<name>` hints; `issue-flow agent resolve [--json]`; the one workspace repo on a `^\d+-` branch; the one `.issueflows/` scaffold in view; the `issueflow-workspace.toml` default (say you used it). Still ambiguous → **stop and ask**. Then use `git -C <project_root>` (or `issue-flow agent … -C <project_root>`) and pass `--repo <owner/repo>` to every `gh` call (`gh repo view` takes the repo positionally).
+1. Run `issue-flow agent brief --json`. Add the issue number when you were given one, and `-C <path>` for a named repository. It returns the repository, issue, branch state, test command, plan excerpt, and next step.
+2. On exit 1, ask the user about each entry in `blockers`, then stop.
+3. If the command is not found, stop and tell the user to install it: `uv tool install issue-flow`.
+4. Work in the returned `project_root`, and pass its `repo` as `--repo` to `gh` in every call.
 
 ## Instructions
 
@@ -69,7 +54,6 @@ Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and
    - **C** — plan exists, and status file is missing or its `- [x] Done` is unchecked → dispatch to **`/iflow-build`**. Reason: "plan is confirmed but status is not `- [x] Done`".
    - **D** — status file contains `- [x] Done` (case-insensitive on `done`) → dispatch to **`/iflow-close`**. Reason: "status marks the issue `- [x] Done`".
 
-
 3. **Announce and dispatch.** Print one line like `/iflow -> /iflow-plan  (issue #N: no plan file yet)` and then follow the chosen command's playbook. Forward the user's trailing text verbatim.
 
 4. **Respect downstream checkpoints.** Let the downstream command's own prompts run as written (plan confirmation, unrelated-changes prompt, etc.). `/iflow` adds no new confirmation layer of its own.
@@ -80,7 +64,6 @@ Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and
    - tiny fix that would benefit from a single-shot chain → "consider `/iflow-run yolo` next time"
    - state **D** / between issues, and an active epic still has `next_candidates` → session present: "epic #<E> stage still has #<…> — run `/iflow`"; else "run `/iflow-pick` when ready"
    - `graphify-out/GRAPH_REPORT.md` looks stale (large refactor, new modules) → "consider `/iflow-status graph` to refresh the graph"
-
 
 ## Constraints
 
