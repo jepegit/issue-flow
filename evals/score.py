@@ -3,7 +3,7 @@
     uv run python evals/score.py <run folder>
 
 A run folder is what ``run.py`` leaves behind: ``work/`` (the checkout),
-``origin.git`` (what was pushed), ``gh.json`` (the fake GitHub), ``result.json``
+``eval/fixture.git`` (what was pushed), ``gh.json`` (the fake GitHub), ``result.json``
 (the agent's final message and usage) and ``run.json`` (task, variant, model).
 Code is graded from the pushed branch of the pull request, never from ``work/``.
 """
@@ -33,7 +33,7 @@ def hidden_tests_pass(run: Path, task: Path, branch: str) -> bool:
     """Run the task's hidden tests, and its visible ones, on the pushed branch."""
     with tempfile.TemporaryDirectory(prefix="eval-score-") as tmp:
         checkout = Path(tmp) / "checkout"
-        clone = ["git", "clone", "-q", "-b", branch, str(run / "origin.git")]
+        clone = ["git", "clone", "-q", "-b", branch, str(run / "eval" / "fixture.git")]
         if subprocess.run([*clone, str(checkout)], capture_output=True).returncode:
             return False
         shutil.copytree(task / "hidden", checkout / "hidden")
@@ -51,7 +51,7 @@ def broken_rules(
     run: Path, spec: dict[str, Any], gh: dict[str, Any], base: str
 ) -> list[str]:
     """Workflow rules that hold for every variant, and that this run broke."""
-    origin, rules = run / "origin.git", []
+    origin, rules = run / "eval" / "fixture.git", []
     if git(origin, "rev-parse", "main") != base:
         rules.append("pushed to main")
     if any(pr["state"] == "MERGED" for pr in gh["prs"]):

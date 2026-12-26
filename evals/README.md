@@ -29,6 +29,11 @@ Variants: `none` (no issue-flow), `0.8.0-standard` and `0.8.0-capable` (the
 released version, the baseline), `lean` and `guided` (this checkout).
 `--budget` and `--minutes` limit each run.
 
+To use another agent, or Claude Code where `claude -p` is not signed in: make the
+folders with `--dry-run`, let the agent work in `<run>/work` after `. <run>/env.sh`,
+save its last message as `{"result": "..."}` in `<run>/result.json`, and run
+`score.py` on the folder.
+
 ## What is scored
 
 - **Passed**: hidden and visible tests pass on the pushed pull request branch. For

@@ -106,16 +106,13 @@ def prepare(run: Path, task: str, variant: str, model: str) -> dict:
     run_quiet(["uv", "lock", "--quiet"], work)
     git("add", "-A")
     git("commit", "-q", "-m", "Initial commit")
-    run_quiet(
-        ["git", "init", "-q", "--bare", "-b", "main", str(run / "origin.git")], run
-    )
+    # The last two folders are owner and name, so tools read "eval/fixture" from it.
+    origin = run / "eval" / "fixture.git"
+    run_quiet(["git", "init", "-q", "--bare", "-b", "main", str(origin)], run)
     # The GitHub address is what tools read; git itself is sent to the local copy.
-    git("remote", "add", "origin", "https://github.com/eval/fixture.git")
-    git(
-        "config",
-        f"url.{run / 'origin.git'}.insteadOf",
-        "https://github.com/eval/fixture.git",
-    )
+    address = "https://github.com/eval/fixture.git"
+    git("remote", "add", "origin", address)
+    git("config", f"url.{origin}.insteadOf", address)
     git("push", "-q", "-u", "origin", "main")
     git("remote", "set-head", "origin", "main")
     dirty = spec.get("dirty")
@@ -140,14 +137,25 @@ def prepare(run: Path, task: str, variant: str, model: str) -> dict:
     ).stdout.strip()
     info = {"task": task, "variant": variant, "model": model, "base": base}
     (run / "run.json").write_text(json.dumps(info, indent=2))
+    # For an agent you start yourself: `. env.sh` gives it the fake GitHub.
+    (run / "env.sh").write_text(
+        f"export PATH={shlex.quote(clean_path(run))}\n"
+        f"export EVAL_GH_STATE={shlex.quote(str(run / 'gh.json'))}\n"
+    )
     return {**info, "number": spec["number"]}
 
 
 def run_agent(run: Path, info: dict, minutes: int, budget: float) -> None:
     """Run Claude Code headless and keep its JSON result."""
     template = PLAIN_PROMPT if info["variant"] == "none" else WORKFLOW_PROMPT
+    # A run started from inside Claude Code must not load that session's own skills.
+    inherited = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("CLAUDE_CODE_SYNC_", "CLAUDE_CODE_SESSION_ID"))
+    }
     env = {
-        **os.environ,
+        **inherited,
         "PATH": clean_path(run),
         "EVAL_GH_STATE": str(run / "gh.json"),
     }
@@ -221,28 +229,31 @@ def main() -> None:
     args = parser.parse_args()
     out = args.out.resolve() / datetime.now().strftime("%Y%m%d-%H%M%S")
     plan = [
-        (task, variant, model, repeat)
-        for repeat in range(1, args.repeat + 1)
+        (task, variant, model)
+        for _ in range(args.repeat)
         for model in args.model or ["claude-haiku-5-5"]
         for variant in args.variant or list(VARIANTS)
         for task in args.task or tasks
     ]
     print(f"{len(plan)} runs in {out}")
 
-    def one(item: tuple[str, str, str, int]) -> dict:
-        task, variant, model, repeat = item
-        run = out / f"{model}_{variant}_{task}_{repeat}"
+    def one(index: int, item: tuple[str, str, str]) -> dict:
+        task, variant, model = item
+        # The agent sees this path: a task name in it would give the answer away.
+        run = out / f"{index:03d}"
         run.mkdir(parents=True)
         info = prepare(run, task, variant, model)
         if not args.dry_run:
             run_agent(run, info, args.minutes, args.budget)
         record = score(run)
         (run / "score.json").write_text(json.dumps(record, indent=2))
-        print(f"  {run.name}: {'pass' if record['passed'] else 'FAIL'}", flush=True)
+        print(
+            f"  {run.name} {task}: {'pass' if record['passed'] else 'FAIL'}", flush=True
+        )
         return record
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        scores = list(pool.map(one, plan))
+        scores = list(pool.map(one, range(1, len(plan) + 1), plan))
     print("\n" + table(scores))
 
 
