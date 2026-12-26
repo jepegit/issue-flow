@@ -1702,19 +1702,24 @@ def run_verify(
         payload["state"] = "passed"
     failed_step = next((step for step in payload["steps"] if step["problem"]), None)
     _update_handoff(project_root, settings, payload, failed_step, hash_before)
-    failed_label = failed_step["label"] if failed_step else None
     if not passed and failed_step is None:
-        # Inconclusive: neither a new failure nor a pass, so the count stays.
-        failed_label, payload["failures"] = handoff.carried_count(
+        # Inconclusive: neither a new failure nor a pass, so the last failure stays.
+        failure = handoff.carried_failure(
             evidence.load(project_root), branch=gitutils.current_branch(project_root)
         )
+        payload["failures"] = failure["failures"]
+    else:
+        failure = {
+            "failed_step": failed_step["label"] if failed_step else None,
+            "failed_hash": hash_before if failed_step else None,
+            # A written handoff starts the count again for the next session.
+            "failures": 0 if payload["handoff"] else payload["failures"],
+        }
     saved = hash_before is not None and evidence.save(
         project_root,
         {
             "passed": passed,
-            "failed_step": failed_label,
-            # A written handoff starts the count again for the next session.
-            "failures": 0 if payload["handoff"] else payload["failures"],
+            **failure,
             "code_hash": hash_before,
             "commit": gitutils.head_sha(project_root),
             "branch": gitutils.current_branch(project_root),

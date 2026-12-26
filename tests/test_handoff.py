@@ -112,7 +112,7 @@ def test_another_branch_or_step_starts_a_new_count() -> None:
         "branch": "7-a",
         "failed_step": "full suite",
         "failures": 1,
-        "code_hash": "x",
+        "failed_hash": "x",
     }
 
     def count(step: str = "full suite", branch: str = "7-a") -> int:
@@ -124,17 +124,24 @@ def test_another_branch_or_step_starts_a_new_count() -> None:
 
 
 def test_a_run_that_changed_files_does_not_reset_the_count(work: Path) -> None:
+    written = work / "written_by_test.txt"
+
+    def inconclusive_run() -> None:
+        (work / "test_value.py").write_text(
+            "from pathlib import Path\n\n\ndef test_value():\n"
+            f"    Path({written.name!r}).write_text('x')\n",
+            encoding="utf-8",
+        )
+        assert _run(work, "verify")["state"] != "passed"
+        written.unlink()
+
     _attempt(work, 1)
     assert _run(work, "verify")["failures"] == 1
 
-    test_file = work / "test_value.py"
-    test_file.write_text(
-        "from pathlib import Path\n\n\ndef test_value():\n"
-        "    Path('written_by_test.txt').write_text('x')\n",
-        encoding="utf-8",
-    )
-    inconclusive = _run(work, "verify")
-    assert inconclusive["state"] != "passed"
+    inconclusive_run()
+    _attempt(work, 1)
+    assert _run(work, "verify")["failures"] == 1, "the same failing code again"
 
+    inconclusive_run()
     _attempt(work, 2)
     assert _run(work, "verify")["failures"] == 2
