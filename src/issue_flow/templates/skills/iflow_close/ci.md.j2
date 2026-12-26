@@ -13,8 +13,8 @@ issue-flow agent pr-ready [N] [--watch]
 ```
 
 Exit 0 only when `state` is `ready`. `--watch` polls until ready, blocked, or
-the **{{ checks_watch_minutes }}-minute** budget elapses. Yolo still owns
-`gh pr merge` / `gh pr checks --watch`.
+the **{{ checks_watch_minutes }}-minute** budget elapses. A merge without a person
+passes `--yolo` or `--hands-off` first (see `merge.md`).
 
 ## Primary (PR-attached checks)
 
@@ -52,7 +52,7 @@ run to surface failing job logs.
 |--------|---------|--------------|
 | Exit 0 / all `pass` or `skipping` | CI green | Proceed (merge, report green, etc.) |
 | Fail / `--fail-fast` | CI red | Stop hands-off paths; report failing check/run URLs |
-| Still pending past budget | Unknown | Report pending and follow the calling skill (e.g. close yolo may fall back to `--auto`) |
+| Still pending past budget | Unknown | Report pending and leave the PR open |
 
 ## Where this fits
 

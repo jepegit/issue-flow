@@ -491,6 +491,27 @@ def changed_paths_since(cwd: Path, base_ref: str) -> list[str] | None:
     return sorted({p for p in (changed + "\0" + untracked).split("\0") if p})
 
 
+def diff_numstat(cwd: Path, base_ref: str) -> dict[str, int] | None:
+    """Changed lines (added + removed) per file for ``base_ref...HEAD``.
+
+    A renamed file is listed under its new path; a binary file counts 0 lines.
+    """
+    result = _run([GIT, "diff", "--numstat", "-z", f"{base_ref}...HEAD"], cwd)
+    if result is None or result.returncode != 0:
+        return None
+    stats: dict[str, int] = {}
+    fields = iter((result.stdout or "").split("\0"))
+    for entry in fields:
+        if not entry:
+            continue
+        added, removed, path = entry.split("\t", 2)
+        if not path:  # rename: old and new path follow as separate fields
+            next(fields)
+            path = next(fields)
+        stats[path] = sum(int(n) for n in (added, removed) if n.isdigit())
+    return stats
+
+
 def content_landed(cwd: Path, ref: str, base_ref: str) -> bool | None:
     """True when every file ``ref`` changed since forking off ``base_ref`` is
     byte-identical on ``base_ref`` now.
@@ -1694,7 +1715,7 @@ def gh_pr_view(
     argv += [
         "--json",
         "number,title,url,headRefName,mergeable,mergeStateStatus,"
-        "baseRefName,state,isDraft,reviewDecision,statusCheckRollup",
+        "baseRefName,state,isDraft,reviewDecision,statusCheckRollup,headRefOid",
     ]
     if repo:
         argv += ["--repo", repo]

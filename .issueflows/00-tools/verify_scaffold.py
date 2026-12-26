@@ -16,7 +16,7 @@ Built-in check groups:
 
 1. **defaults** — every skill router and mode file is rendered for each editor
    and no retired surface is; the pick router carries the yolo / ops label
-   lanes; ``close`` splits into ``merge.md`` (``--squash --auto``),
+   lanes; ``close`` splits into ``merge.md`` (``agent pr-ready <number>``),
    ``ops.md``, and ``version.md`` (publish label); ``run/yolo.md`` chains
    ``/iflow-close yolo``; build carries the early draft PR; ``AGENTS.md``
    carries the label-routing line.
@@ -264,7 +264,7 @@ def main() -> int:
         _check_editors(project, PICK, "follow `ops.md` in the `iflow-close` skill")
         _check_editors(project, CLOSE, "`--draft` with the `draft` token")
         _check_editors(project, CLOSE_MERGE, "gh pr merge")
-        _check_editors(project, CLOSE_MERGE, "--squash --auto")
+        _check_editors(project, CLOSE_MERGE, "agent pr-ready <number>")
         _check_editors(project, CLOSE_OPS, "Ops close path")
         _check_editors(project, CLOSE_OPS, "/iflow-close ops")
         _check_editors(project, CLOSE_VERSION, PUBLISH_SECTION)

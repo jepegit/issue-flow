@@ -122,7 +122,7 @@ Bash accepts the same `--body-file` / `-F` flags. Use that pattern for every mul
 If `git pull --ff-only` fails on default (or home default is ahead of origin), run `issue-flow agent default-sync --json` (classify-only) and print ahead/behind, the unique commits, and its `action`: `even` / `ff_only` → retry the pull; `report_ahead` → show the commits, never silent-push; `tracking_pr` / `replay_tracking` → move the commits to a chore branch and open a small PR; `stop_product` → stop, the user decides. Never rebase default, force-push default, or push default to skip CI.
 
 
-9a. **Remove the issue worktree.** Skip when: no linked worktree for `<N>` (`inplace`); input included `stay`; the PR is still `draft`; a `yolo` merge failed or was only queued via `--auto`; the worktree is dirty (report paths and leave the folder — never `--force`).
+9a. **Remove the issue worktree.** Skip when: no linked worktree for `<N>` (`inplace`); input included `stay`; the PR is still `draft`; a `yolo` merge did not happen; the worktree is dirty (report paths and leave the folder — never `--force`).
    - Run from **home**: `issue-flow agent worktree-remove <N> -C <home> --json`.
    - This project has `auto_remove_worktree = true`: remove without asking.
    - Never delete the issue branch here. Continue from **home**.

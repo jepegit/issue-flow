@@ -37,6 +37,7 @@ from issue_flow import (
     evidence,
     gitutils,
     history,
+    merge_gate,
     modes,
     project,
     readiness,
@@ -1875,6 +1876,87 @@ def classify_pr_ready(
     return payload
 
 
+def _plan_text(project_root: Path, settings: Settings, number: int | None) -> str:
+    """Text of ``issue<N>_plan.md`` from any tracking folder (``""`` if none)."""
+    for folder in _folders(project_root, settings).values():
+        path = folder / f"issue{number}_plan.md"
+        if path.is_file():
+            return path.read_text(encoding="utf-8", errors="replace")
+    return ""
+
+
+def _yolo_size_gate(
+    project_root: Path, settings: Settings, pr: dict[str, Any]
+) -> tuple[list[str], dict[str, Any]]:
+    """Problems and report fields for the ``yolo`` size limit and planned files."""
+    base = str(pr.get("baseRefName") or gitutils.default_branch(project_root))
+    ignore = _evidence_ignore(project_root, settings)
+    size = merge_gate.measure_diff(project_root, f"origin/{base}", ignore=ignore)
+    if size is None:
+        return [f"could not measure the change against origin/{base}"], {}
+    problems = merge_gate.size_problems(
+        size,
+        max_files=settings.resolve_yolo_max_files(project_root),
+        max_lines=settings.resolve_yolo_max_lines(project_root),
+    )
+    issue = tracking.issue_number_from_branch(gitutils.current_branch(project_root))
+    planned = merge_gate.planned_paths(_plan_text(project_root, settings, issue))
+    return problems, {
+        "changed_files": len(size.files),
+        "changed_lines": size.lines,
+        # None = the plan lists no files, so there is nothing to compare with.
+        "unplanned_files": (
+            merge_gate.unplanned_files(size.files, planned) if planned else None
+        ),
+    }
+
+
+def _apply_hands_off_gate(
+    project_root: Path,
+    settings: Settings,
+    pr: dict[str, Any],
+    classified: dict[str, Any],
+    *,
+    yolo: bool,
+) -> None:
+    """Tighten ``classified`` in place for a merge that no person looks at."""
+    notes: list[str] = classified["notes"]
+    if str(pr.get("state") or "").upper() == "MERGED":
+        classified["state"] = "merged"
+        return
+
+    proof = evidence.check(
+        project_root, ignore=_evidence_ignore(project_root, settings), ref="HEAD"
+    )
+    classified["evidence"] = proof.state
+    problems = [] if proof.ok else [proof.reason]
+    if yolo:
+        size_problems, fields = _yolo_size_gate(project_root, settings, pr)
+        problems += size_problems
+        classified.update(fields)
+        if fields.get("unplanned_files"):
+            notes.append("not in the plan: " + ", ".join(fields["unplanned_files"]))
+
+    has_checks = bool(pr.get("statusCheckRollup"))
+    root = gitutils.repo_root(project_root) or project_root
+    expects_checks = has_checks or merge_gate.expects_pr_checks(root)
+    classified["ci"] = "present" if expects_checks else "none"
+    if not expects_checks:
+        notes.append("this repository has no CI: only the local tests back this merge")
+
+    if problems:
+        classified["state"] = "blocked"
+        notes.extend(problems)
+    elif classified["state"] != "ready":
+        return
+    elif pr.get("headRefOid") != gitutils.head_sha(project_root):
+        classified["state"] = "pending"
+        notes.append("the PR head is not the local HEAD; push, or wait for GitHub")
+    elif expects_checks and not has_checks:
+        classified["state"] = "pending"
+        notes.append("CI is configured but has not reported on this PR yet")
+
+
 def run_pr_ready(
     project_root: Path,
     console: Console,
@@ -1883,13 +1965,16 @@ def run_pr_ready(
     watch: bool,
     as_json: bool,
     repo: str | None = None,
+    hands_off: bool = False,
+    yolo: bool = False,
     sleep_fn: Callable[[float], None] = time.sleep,
     monotonic_fn: Callable[[], float] = time.monotonic,
     poll_seconds: float = _PR_READY_POLL_SECONDS,
 ) -> int:
     """Classify whether PR ``number`` (or the current branch PR) can merge.
 
-    Read-only: never merges. Exit 0 only when ``state`` is ``ready``.
+    Read-only: never merges. Exit 0 only when ``state`` is ``ready`` (or, with
+    ``hands_off`` / ``yolo``, already ``merged``). ``yolo`` implies ``hands_off``.
     """
     settings = Settings()
     budget_min = settings.resolve_checks_watch_minutes(project_root)
@@ -1942,24 +2027,14 @@ def run_pr_ready(
             payload["state"] = "unknown"
             return emit(1)
         classified = classify_pr_ready(pr, gh_available=True)
-        for key in (
-            "state",
-            "pr",
-            "url",
-            "title",
-            "isDraft",
-            "mergeable",
-            "mergeStateStatus",
-            "reviewDecision",
-            "pending_checks",
-            "failing_checks",
-        ):
-            payload[key] = classified[key]
-        payload["notes"] = classified["notes"]
+        classified["head"] = pr.get("headRefOid") if pr else None
+        if pr is not None and (hands_off or yolo):
+            _apply_hands_off_gate(project_root, settings, pr, classified, yolo=yolo)
+        payload.update(classified)
         notes = classified["notes"]
         state = classified["state"]
-        if state in {"ready", "blocked"} or not watch:
-            return emit(0 if state == "ready" else 1)
+        if state in {"ready", "merged", "blocked"} or not watch:
+            return emit(0 if state in {"ready", "merged"} else 1)
         if monotonic_fn() >= deadline:
             notes.append(f"watch budget ({budget_min} min) elapsed still {state}")
             payload["notes"] = notes
@@ -1985,6 +2060,10 @@ def _render_pr_ready_text(
         "mergeable",
         "mergeStateStatus",
         "reviewDecision",
+        "evidence",
+        "ci",
+        "changed_files",
+        "changed_lines",
     ):
         value = payload.get(field)
         if value is not None and value != "":

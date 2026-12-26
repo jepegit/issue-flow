@@ -22,7 +22,10 @@ Ship a **small, low-risk** change (docs tweak, tiny fix) under one confirm:
 1. Already on an issue branch with a clean tree and green tests.
 2. Run `iflow run yolo <N>` (or `/iflow-run yolo`). Confirm once.
 3. Chain runs through close: changelog without a prompt, PR squash-merged
-   (may watch checks, then retry; `--auto` only as last resort).
+   once `issue-flow agent pr-ready --yolo` passes: the tests passed on exactly
+   that code, no check is failing or pending, and the change is within
+   `yolo_max_files` / `yolo_max_lines` (default 10 files / 400 lines). Otherwise
+   the PR stays open for you. A repository without CI is reported as such.
 
 Use yolo only when scope is clearly small. Ambiguity, failed tests, or a dirty
 unrelated tree **stops** the chain — fall back to the linear commands.

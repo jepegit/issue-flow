@@ -958,13 +958,26 @@ def agent_pr_ready(
         "--repo",
         help="owner/repo (default: origin remote).",
     ),
+    hands_off: bool = typer.Option(
+        False,
+        "--hands-off",
+        help="Also require fresh test evidence for the PR head, and CI if there is any.",
+    ),
+    yolo: bool = typer.Option(
+        False,
+        "--yolo",
+        help="Like --hands-off, plus the yolo_max_files / yolo_max_lines limits.",
+    ),
 ) -> None:
     """Classify whether a PR is allowed to merge. Never merges.
 
     Exit 0 only when ``state`` is ``ready``. ``--watch`` polls (``~15s``)
     until ready, blocked, or ``checks_watch_minutes`` elapses. Used after
-    ``/iflow-close`` when the question is merge-ready; yolo still owns
-    ``gh pr merge`` / ``gh pr checks --watch``.
+    ``/iflow-close`` when the question is merge-ready.
+
+    A merge without a person must pass ``--yolo`` or ``--hands-off`` first: the
+    tests passed on exactly the PR's code, no check is failing or pending, and
+    a repository without CI is named as such. An already ``merged`` PR exits 0.
     """
     from issue_flow.agent import run_pr_ready
 
@@ -976,6 +989,8 @@ def agent_pr_ready(
             watch=watch,
             as_json=json_output,
             repo=repo,
+            hands_off=hands_off,
+            yolo=yolo,
         )
     )
 
