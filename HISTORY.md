@@ -7,6 +7,27 @@ Release tags live on GitHub: <https://github.com/jepegit/issue-flow/releases>.
 Pre-0.2.2 entries are reconstructed from git history and PR titles and may be less precise
 than the GitHub release notes they link to.
 
+## [0.9.0] - 2026-12-26
+
+<!-- changelog-ids: 6334eae0809d b4f4b1347b5e 3c23721b1682 a13802901a10 460e72b6474b d10e810a3f9c 54543a25d838 -->
+
+- Add `issue-flow agent verify`, a local test gate that runs the essential suite plus every test file the branch changed, and fails when no tests ran.
+- `issue-flow agent verify` records evidence of what was tested; `--check` rejects it after any later code edit, and close ticks Done only when it is fresh.
+- Hands-off merges need tests that passed on exactly the PR's code and no failing or pending check; `yolo` also has a size limit (`yolo_max_files`, `yolo_max_lines`), and the `--auto` fallback is gone.
+- New `issue-flow agent brief` gives an agent everything it needs to start a step in one call.
+- New `issue-flow guidance lean|guided` matches the skills to frontier or smaller models with the same checks; it replaces `capable_model` and `step_directives`, and `issue-flow update` migrates both.
+- After two failed test runs of one step, `issue-flow agent verify` writes a handoff file that a new session can continue from.
+- Direct mode captures the issue in the new worktree and no longer stops on unrelated uncommitted files.
+
+### Upgrading from 0.8.0
+
+Run `uv tool upgrade issue-flow`, then `issue-flow update` in each project (or `issue-flow workspace update` for a folder of repos). Then check these points:
+
+- **Projects without a `pyproject.toml` or `poetry.lock`:** set the test command, for example `issue-flow config set test_command 'npm test'`. Close now needs a test run recorded by `issue-flow agent verify`, which cannot detect the command there.
+- **Hands-off merges stop more often.** A PR stays open when its tests are not fresh, a check fails, or a check is still pending after `checks_watch_minutes`. `yolo` also leaves a PR open above 10 changed files or 400 changed lines. Raise the limits with `yolo_max_files` and `yolo_max_lines` (`0` = no limit).
+- **If you used `issue-flow prep fable`:** `update` changes `capable_model = true` to `guidance = "lean"`. In `lean`, `/iflow-plan` stops for your approval only when the plan has an open question or a risky change. Run `issue-flow guidance guided` to always be asked.
+- **Everyone else** gets `guidance = "guided"`, which always asks unless you confirmed a hands-off run. `step_directives` and the `economy` / `reasoning` step profiles are removed from your config, and `ISSUEFLOW_STEP_DIRECTIVES` has no effect.
+
 ## [0.8.0] - 2026-11-15
 
 <!-- changelog-ids: 7b8cd812ee43 0dfd670b9a63 c4ad52bc1ecf 5116c3c08a00 6746ff786c52 e33fba2b51f3 -->
