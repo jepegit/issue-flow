@@ -5818,6 +5818,11 @@ def _print_config_guide(console: Console, cfg_path: Path) -> None:
         "/iflow-run auto inter-epoch budget (default 2; trailing loops:<n>).[/dim]"
     )
     console.print(
+        "  [dim]- [bold]test_command[/bold]: what 'agent verify' runs (empty = "
+        "detect); [bold]yolo_max_files[/bold] / [bold]yolo_max_lines[/bold]: "
+        "largest change yolo may merge without a person (0 = no limit).[/dim]"
+    )
+    console.print(
         "  [dim]- [bold]pstack_skills[/bold]: vendored pstack skills to scaffold "
         "(list of upstream names, e.g. ['unslop', 'tdd'], or \"all\"; default []); "
         "re-run 'issue-flow update' after changing.[/dim]"

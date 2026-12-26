@@ -1569,7 +1569,8 @@ def config_add(
     ``early_pr``, ``fix_auto_name``, ``confirm_changelog_update``,
     ``defer_changelog``,
     ``essential_tests``, ``test_runner``, ``essential_marker``,
-    ``essential_review``, ``pstack_skills``
+    ``essential_review``, ``test_command``, ``yolo_max_files``,
+    ``yolo_max_lines``, ``pstack_skills``
     — taking each from its ``ISSUEFLOW_*`` env var when set, else the default.
     Other ``ISSUEFLOW_*`` settings are environment-only and are not written
     here. Existing files are left untouched unless ``--force`` is passed.

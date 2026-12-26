@@ -47,7 +47,7 @@ an environment-variable fallback, `ISSUEFLOW_<KEY>` (for example
 | `yolo_label` | text | `"yolo"` | The label that routes an issue to `/iflow-run yolo`; also what `/iflow-run cycle yolo` and `/iflow-issue review yolo` use. |
 | `ops_label` | text | `"ops"` | The label that routes an issue to `/iflow-close ops` (ops wins over yolo). |
 | `publish_label` | text | `"publish"` | Label that bumps + creates a GitHub release after merge (bare = patch; `publish:minor` / `publish:0.6.0` override). See [Label-driven flows](#label-driven-flows). |
-| `checks_watch_minutes` | int | `15` | How long hands-off closes watch pending CI checks before falling back to `--auto` merge. |
+| `checks_watch_minutes` | int | `15` | How long hands-off closes watch pending CI checks. When the time is up, the PR stays open and unmerged. |
 | `step_directives` | bool | `true` | Add a MODEL & EXECUTION DIRECTIVE (economy or reasoning) to lifecycle skills; tune per step under `[issueflow.step_profiles]`. |
 | `model_label_flows` | bool | `false` | Let `/iflow-pick` announce a deeper or faster model based on issue labels. |
 | `deep_model_label` | text | `"deep"` | Label that asks for a reasoning-heavy model (with `model_label_flows`). |
@@ -69,6 +69,9 @@ an environment-variable fallback, `ISSUEFLOW_<KEY>` (for example
 | `worktrees_dir` | text | `""` | Common folder for issue worktrees, e.g. `~/worktrees` (absolute or `~`). Empty = next to the repo. A missing folder or a relative path falls back to next-to-repo with a note. Best set user-wide (`--global`). See [Where the worktree goes](how-to/worktrees.md#where-the-worktree-goes). |
 | `worktrees_in_workspace` | bool | `true` | When the repo sits in a workspace folder (an `issueflow-workspace.toml` above it), keep its worktrees next to it, inside that folder, even if `worktrees_dir` is set. |
 | `pr_merge_method` | text | `"squash"` | How hands-off closes merge: `squash`, `merge`, or `rebase`. |
+| `test_command` | text | `""` | The test command `issue-flow agent verify` runs, for example `npm test` or `uv run --extra dev pytest`. Empty = detect: `poetry run pytest` with only a `poetry.lock`, else `uv run pytest` when there is a `pyproject.toml`. |
+| `yolo_max_files` | int | `10` | Most files a `yolo` change may touch and still be merged without a person. Tracking files and lock files are not counted. `0` = no limit. |
+| `yolo_max_lines` | int | `400` | Most changed lines (added + removed) for the same limit. `0` = no limit. |
 | `cycle_max_issues` | int | `10` | Safety cap on `/iflow-run cycle` queue length (raise per run with `max:<n>`). |
 | `cycle_onfail` | text | `"stop"` | Default `/iflow-run cycle` failure policy: `stop` (halt) or `skip` (park and continue). Per-run `onfail:stop\|skip` overrides. |
 | `cycle_nonyolo` | text | `"merge"` | Merge policy for `yolo: no` issues run hands-off by `/iflow-run cycle`, `/iflow-run auto` and `/iflow-run drive`: `merge` (land the PR like yolo), `pr-only` (open the PR and continue; the next issue stacks on the branch), or `stop` (halt at the first one — the old behaviour). Per-run `nonyolo:merge\|pr-only\|stop` overrides. Env: `ISSUEFLOW_CYCLE_NONYOLO`. |

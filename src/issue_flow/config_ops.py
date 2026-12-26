@@ -78,6 +78,9 @@ CONFIG_KEYS: dict[str, ConfigKeySpec] = {
     "worktree_first": ConfigKeySpec("bool"),
     "worktrees_dir": ConfigKeySpec("str", needs_update=False),
     "worktrees_in_workspace": ConfigKeySpec("bool", needs_update=False),
+    "test_command": ConfigKeySpec("str", needs_update=False),
+    "yolo_max_files": ConfigKeySpec("int", needs_update=False),
+    "yolo_max_lines": ConfigKeySpec("int", needs_update=False),
     "pr_merge_method": ConfigKeySpec("enum", ALLOWED_PR_MERGE_METHODS),
     "cycle_max_issues": ConfigKeySpec("int", needs_update=False),
     "cycle_onfail": ConfigKeySpec("enum", ALLOWED_CYCLE_ONFAIL),
@@ -144,6 +147,8 @@ def parse_config_value(key: str, raw: str) -> Any:
             "auto_adversarial_loops",
         }:
             raise ValueError(f"{key} must be a positive integer, got {value}")
+        if value < 0 and key in {"yolo_max_files", "yolo_max_lines"}:
+            raise ValueError(f"{key} must be 0 (no limit) or more, got {value}")
         return value
 
     if spec.kind == "str_list":
