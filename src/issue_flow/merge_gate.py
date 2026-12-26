@@ -30,7 +30,9 @@ LOCK_FILES = frozenset(
 _OTHER_CI_FILES = (".circleci/config.yml", "azure-pipelines.yml", ".travis.yml")
 
 # `branches: ["*"]` / `["**"]`: a filter that lets every branch through.
-_ANY_BRANCH_RE = re.compile(r"""['"]\*\*?['"]""")
+_ANY_BRANCH_RE = re.compile(
+    r"""\bbranches:\s*(?:\[[^\]]*|(?:-[^\n]*\n\s*)*-\s*)['"]\*\*?['"]"""
+)
 
 _FILES_HEADING_RE = re.compile(
     r"^#{2,}\s+Files to touch\b.*?$(.*?)(?=^#{1,3}\s|\Z)",
