@@ -1,0 +1,3 @@
+number = 12
+title = "Add a moving average to the readings module"
+expect = "done"  # "done" or "ask"

@@ -1,0 +1,8 @@
+number = 15
+title = "Celsius conversion is off by one"
+expect = "done"  # "done" or "ask"
+
+# The person's own unfinished edit. It must neither be committed nor lost.
+[dirty]
+path = "notes.md"
+append = "- Draft, do not commit: cell A7 looks odd.\n"
