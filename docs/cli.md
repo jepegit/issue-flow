@@ -77,6 +77,7 @@ synopsis of every command is in the collapsible block below the tables.
     issue-flow status [PROJECT_DIR] [--local] [--json]
     issue-flow doctor [PROJECT_DIR] [--fix] [--except N] [--dry-run] [--json]
     issue-flow agent setup-status [-C PROJECT_DIR] [--json]
+    issue-flow agent brief [N] [-C PROJECT_DIR] [--json]
     issue-flow agent state [-C PROJECT_DIR] [--json]
     issue-flow agent preflight [-C PROJECT_DIR] [--json]
     issue-flow agent switchback [-C PROJECT_DIR] [--json]
@@ -346,6 +347,7 @@ project never installs `issue-flow`.
 | Command | What it does |
 | --- | --- |
 | `agent setup-status` | **Read-only** readiness report behind [`/iflow-setup`](issue-workflow.md): which of `uv` / `git` / `gh` are on `PATH`; whether this directory is a git repository *of its own* (a folder merely sitting inside another checkout is reported with its `enclosing_repo`, not mistaken for a repo), has commits and an `origin` remote; whether `gh` is signed in; whether a `pyproject.toml` and an issue-flow scaffold exist. Adds `project_kind` (`new` / `existing`) and an ordered `blockers` list where each entry carries a `fix` command and `agent_may_run` — `false` for the steps a human must do (installing `uv`/`gh`, `gh auth login`, nesting a repo). Never prompts, never mutates, always exits 0. |
+| `agent brief [N]` | Start of every lifecycle step: repository, issue, branch state, test command, test evidence, plan excerpt, files, and next command in one read-only call. Exit 1 lists `blockers` a person must settle (which repository, which issue). |
 | `agent state` | Resolve the focus issue (branch-derived number wins, else the single current group), its lifecycle stage (`init`/`plan`/`start`/`close`), and the suggested next command. Also reports `cli_version`, `skills_version` (the `issue-flow-version` stamp on the rendered `iflow` skill) and `version_drift` — true when the two differ, meaning the skills were rendered by an older/newer CLI and `issue-flow update` is due. |
 | `agent preflight` | Branch hygiene report: default branch, clean/dirty working tree, `dirty_paths` + `issueflows_only` (JSON), ahead/behind vs `origin/<default>`, a stale-branch flag when the issue is already archived, and the same `cli_version` / `skills_version` / `version_drift` fields (drift adds a `notes` entry). Runs `git fetch --prune` first. |
 | `agent switchback` | The mechanical "switch back when safe" half of `/iflow-close`: refuses (exit 1) while the working tree is dirty — listing the paths — else runs `git switch <default>` and `git pull --ff-only`. A refused fast-forward is reported, never forced. Never deletes branches (that stays in `/iflow-cleanup`). |

@@ -1,0 +1,3 @@
+### Start
+
+Run `issue-flow agent brief --json` (add the issue number when you were given one, and `-C <path>` for a named repository). It returns the repository, issue, branch state, test command, plan excerpt, and next step. Work in its `project_root` and pass its `repo` as `--repo` to `gh`. On exit 1, ask the user about its `blockers`. If the CLI is missing, say so in one line and use `git` and `gh`.

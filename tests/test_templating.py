@@ -1127,8 +1127,8 @@ def test_issue_init_mentions_branch_preflight_and_archive_guard() -> None:
     assert "Archived-issue guard" in rendered or "archived" in rendered.lower()
 
 
-def test_lifecycle_skills_include_resolve_partial() -> None:
-    """Lifecycle skills must document multi-root project-root resolution."""
+def test_lifecycle_skills_start_with_the_brief() -> None:
+    """One command settles repository and issue, also in multi-root workspaces."""
     stems = (
         "iflow_setup",
         "iflow_close",
@@ -1144,8 +1144,8 @@ def test_lifecycle_skills_include_resolve_partial() -> None:
     )
     for stem in stems:
         rendered = _render(f"skills/{stem}/SKILL.md.j2", _default_context())
-        assert "issue-flow agent resolve" in rendered, stem
-        assert "Resolve the project root first" in rendered, stem
+        assert "issue-flow agent brief" in rendered, stem
+        assert "pass its `repo` as `--repo` to `gh`" in rendered, stem
 
 
 def test_iflow_plan_skill_documents_slashless_invoke_line() -> None:

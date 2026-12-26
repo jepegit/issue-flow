@@ -3,16 +3,16 @@
   "hashes": {
     ".cursor/skills/caveman": "5386242fa329ddec198e4361042947d28cf1bc309c097149d0999fd1c3d61ec9",
     ".cursor/skills/grill-me": "bd56fa967538cd49d6c5a4986f8dcda8a45d0f44e4df8ea62b86a3544c4ad0eb",
-    ".cursor/skills/iflow": "42e1d2a002de3408a3e458bc5c61d3f81b7783887ed05f64bdde62ef3eed80c7",
-    ".cursor/skills/iflow-build": "bde5b4184ce3de9ec1e77b702fae76f3461869afed30dc2339258d73a57e457f",
-    ".cursor/skills/iflow-cleanup": "9376929e6685974f8e430e31fc89f44f880c71905cebba428222130a14e1b2ca",
-    ".cursor/skills/iflow-close": "d98b8734e6856cc6ddf971b94cdccd7cbcb2db73216bbc1de43c88433aa9c884",
-    ".cursor/skills/iflow-issue": "3040352cbb5c709cde05798ebfb078c3040616ed611e9c13ae965f63a1abfff3",
-    ".cursor/skills/iflow-pause": "72a3999d62cdb4fb309d5c07ed2ba9ee06fcb309e02e25c5bc1a392452cd532a",
-    ".cursor/skills/iflow-pick": "3ce67dba927392f8669d3c5513ad48f50d190dce3ba9679687ae0b437e6a99af",
-    ".cursor/skills/iflow-plan": "4bb7868e20c0aee82a3da0f4ee05d7efb5dc780289776488f618bf0bba49edbf",
-    ".cursor/skills/iflow-run": "b08559d5c32aafc6441ba1ff1e96983e1d23b3393c5a917a0d45a953d5d7b7a5",
-    ".cursor/skills/iflow-setup": "0bdb31e6e3c0c2c37a041f1eae23658a09f44b89aa9a0e41e0d7161ec638977c",
-    ".cursor/skills/iflow-status": "26f927b0c5d3b8a4f31841647699286e1925e96d958c6b901e2687c409c4c6d2"
+    ".cursor/skills/iflow": "d03de08a2efbfe66b417c05e95cc241c7bdec038b3b4d011d5801e50908eb332",
+    ".cursor/skills/iflow-build": "0c683bc6f679d946c934d5bfc20f6d44755c6d589f646dfc52e9ea641c5f0c0a",
+    ".cursor/skills/iflow-cleanup": "9fdbd46c37102360db42a93aea6892d673db9f7f0b9e9d5b646945cfd85e4538",
+    ".cursor/skills/iflow-close": "6149796bf690b33f16f80b10511be90e6888fdeb0a3a326a88fc2f68045abc83",
+    ".cursor/skills/iflow-issue": "b32902fe81a0065bb39d24428eeabd869e382c41f57c70740c9d40192dc6051c",
+    ".cursor/skills/iflow-pause": "25858313aab5320658d3dd886627143888f2645f5b89fb10196e9b6b1c474dec",
+    ".cursor/skills/iflow-pick": "93b30e5a7b8e5b906d7a7b2b42e4b09c8af1f90d3a950a92049e18afae6e94cf",
+    ".cursor/skills/iflow-plan": "397c9c4dfab83228a1e50c2513bce206903ab76fdfb262a0942c6c4378e80706",
+    ".cursor/skills/iflow-run": "bc34762b849e3c7b2d34a77df0daf051448ebd46d0f82a440a25d98434953b80",
+    ".cursor/skills/iflow-setup": "fe77542c62389b1274f1d881ff2e240498f81aea98c0ef1f47e6a0f98288c463",
+    ".cursor/skills/iflow-status": "51820d37a3631ae695fe8586ac8283c96eca4dfba89dd4de4d11edba1e1922ae"
   }
 }

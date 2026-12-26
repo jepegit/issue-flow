@@ -650,6 +650,28 @@ def agent_repair(
     )
 
 
+@agent_app.command("brief")
+def agent_brief(
+    number: int | None = typer.Argument(
+        None, help="Issue number. Omit to infer it from the branch or open issue."
+    ),
+    project_dir: Path = _PROJECT_DIR_OPTION,
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit a machine-readable JSON object."
+    ),
+) -> None:
+    """Everything needed to start a step, in one read-only call.
+
+    Repository, issue, branch state, test command, plan excerpt, and next step.
+    Exit 1 lists what a person must settle first, such as which repository.
+    """
+    from issue_flow.brief import run_brief
+
+    raise typer.Exit(
+        code=run_brief(project_dir, _console, number=number, as_json=json_output)
+    )
+
+
 @agent_app.command("state")
 def agent_state(
     project_dir: Path = _PROJECT_DIR_OPTION,

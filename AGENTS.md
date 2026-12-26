@@ -176,7 +176,7 @@ Issue labels can route `/iflow-pick`: `yolo` → `/iflow-run yolo`, `ops` → no
 
 ## Multi-repo workspaces
 
-When the workspace holds several repos with their own `.issueflows/`, resolve the target repo first (`root:` / `repo:` hints, then `issue-flow agent resolve`, then the `issueflow-workspace.toml` default); ask when ambiguous. Pass `--repo <owner/repo>` to every `gh` call. Lifecycle state is per repository.
+When the workspace holds several repos with their own `.issueflows/`, resolve the target repo first (`root:` / `repo:` hints, then `issue-flow agent resolve`, which `agent brief` includes); ask when ambiguous. Pass `--repo <owner/repo>` to every `gh` call. Lifecycle state is per repository.
 
 ## Optional skills
 

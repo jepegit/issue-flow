@@ -43,9 +43,9 @@ Keep scope tight to what this step requires.
 
 
 
-### Resolve the project root first
+### Start
 
-Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and `<owner/repo>`, stopping at the first unambiguous answer: explicit `root:<path>` / `repo:<name>` hints; `issue-flow agent resolve [--json]`; the one workspace repo on a `^\d+-` branch; the one `.issueflows/` scaffold in view; the `issueflow-workspace.toml` default (say you used it). Still ambiguous → **stop and ask**. Then use `git -C <project_root>` (or `issue-flow agent … -C <project_root>`) and pass `--repo <owner/repo>` to every `gh` call (`gh repo view` takes the repo positionally).
+Run `issue-flow agent brief --json` (add the issue number when you were given one, and `-C <path>` for a named repository). It returns the repository, issue, branch state, test command, plan excerpt, and next step. Work in its `project_root` and pass its `repo` as `--repo` to `gh`. On exit 1, ask the user about its `blockers`. If the CLI is missing, say so in one line and use `git` and `gh`.
 
 ## Instructions
 

@@ -111,12 +111,15 @@ def version_drift_fields(project_root: Path, settings: Settings) -> dict[str, An
     }
 
 
-def run_state(project_root: Path, console: Console, as_json: bool) -> int:
-    """Resolve the focus issue + lifecycle stage and the suggested next step."""
+def state_payload(project_root: Path, number: int | None = None) -> dict[str, Any]:
+    """Focus issue, lifecycle stage, and next command. ``number`` sets the focus."""
     settings = Settings()
     folders = _folders(project_root, settings)
     branch = gitutils.current_branch(project_root)
-    focus = tracking.resolve_focus(folders["current"], branch)
+    if number is None:
+        focus = tracking.resolve_focus(folders["current"], branch)
+    else:
+        focus = tracking.FocusResolution(number=number, resolved_via="argument")
 
     payload: dict[str, Any] = {
         "focus": focus.number,
@@ -153,7 +156,13 @@ def run_state(project_root: Path, console: Console, as_json: bool) -> int:
         payload["epic_hint"] = epic_hint
         if not epic_hint["epics"]:
             payload["next_command"] = tracking.STAGE_NEXT_COMMAND[tracking.STAGE_INIT]
+    return payload
 
+
+def run_state(project_root: Path, console: Console, as_json: bool) -> int:
+    """Report the focus issue + lifecycle stage and the suggested next step."""
+    settings = Settings()
+    payload = state_payload(project_root)
     if as_json:
         _emit_json(console, payload)
         return 0
@@ -165,15 +174,15 @@ def run_state(project_root: Path, console: Console, as_json: bool) -> int:
                 skills=payload["skills_version"], cli=payload["cli_version"]
             )
         )
-    if focus.resolved_via == "ambiguous":
+    if payload["ambiguous"]:
         console.print(
             "[yellow]Ambiguous focus[/yellow]: multiple issue groups in "
             f"{settings.current_issues_folder} -> "
-            f"{', '.join(f'#{n}' for n in focus.candidates)}. "
+            f"{', '.join(f'#{n}' for n in payload['candidates'])}. "
             "Specify which issue to act on."
         )
         return 0
-    if focus.number is None:
+    if payload["focus"] is None:
         epic_hint = payload.get("epic_hint") or {"epics": []}
         session_info = payload.get("epic_session")
         if session_info:
@@ -219,18 +228,13 @@ def _focus_group(folders: dict[str, Path], number: int) -> tracking.IssueGroup:
 # ---------------------------------------------------------------------------
 
 
-def run_preflight(project_root: Path, console: Console, as_json: bool) -> int:
-    """Report branch hygiene: default branch, clean/dirty, ahead/behind, stale."""
+def preflight_payload(project_root: Path) -> dict[str, Any]:
+    """Branch hygiene: default branch, clean/dirty, ahead/behind, stale."""
     settings = Settings()
     folders = _folders(project_root, settings)
 
     if not gitutils.git_available():
-        payload = {"git_available": False, "notes": ["git is not on PATH"]}
-        if as_json:
-            _emit_json(console, payload)
-        else:
-            console.print("[yellow]git is not available[/yellow]; preflight skipped.")
-        return 0
+        return {"git_available": False, "notes": ["git is not on PATH"]}
 
     gitutils.fetch_prune(project_root)
     branch = gitutils.current_branch(project_root)
@@ -260,7 +264,7 @@ def run_preflight(project_root: Path, console: Console, as_json: bool) -> int:
             )
         )
 
-    payload = {
+    return {
         "git_available": True,
         "current_branch": branch,
         "default_branch": default,
@@ -275,19 +279,33 @@ def run_preflight(project_root: Path, console: Console, as_json: bool) -> int:
         "notes": notes,
     }
 
+
+def run_preflight(project_root: Path, console: Console, as_json: bool) -> int:
+    """Report branch hygiene: default branch, clean/dirty, ahead/behind, stale."""
+    payload = preflight_payload(project_root)
     if as_json:
         _emit_json(console, payload)
         return 0
+    if not payload["git_available"]:
+        console.print("[yellow]git is not available[/yellow]; preflight skipped.")
+        return 0
 
+    branch, default, clean = (
+        payload["current_branch"],
+        payload["default_branch"],
+        payload["clean"],
+    )
     tree = "clean" if clean else "dirty" if clean is not None else "unknown"
     counts_str = (
-        f"{counts[0]} ahead / {counts[1]} behind" if counts else "ahead/behind unknown"
+        f"{payload['ahead']} ahead / {payload['behind']} behind"
+        if payload["ahead"] is not None
+        else "ahead/behind unknown"
     )
     console.print(
         f"Branch [bold]{escape(branch) if branch else '(detached)'}[/bold] vs "
         f"origin/{escape(default)}: {counts_str}, working tree {tree}."
     )
-    for note in notes:
+    for note in payload["notes"]:
         console.print(f"  [yellow]warn[/yellow]  {note}")
     return 0
 
@@ -1590,7 +1608,7 @@ def _changed_test_targets(project_root: Path) -> list[str] | None:
     return targets
 
 
-def _evidence_ignore(project_root: Path, settings: Settings) -> list[str]:
+def evidence_ignore(project_root: Path, settings: Settings) -> list[str]:
     """Repo-relative folders whose changes do not make test evidence stale."""
     root = gitutils.repo_root(project_root)
     folders = [settings.issueflows_dir, "graphify-out"]
@@ -1604,7 +1622,7 @@ def run_verify_check(project_root: Path, console: Console, *, as_json: bool) -> 
     """Exit 0 only when the last test run passed on exactly the current code."""
     settings = Settings()
     result = evidence.check(
-        project_root, ignore=_evidence_ignore(project_root, settings)
+        project_root, ignore=evidence_ignore(project_root, settings)
     )
     payload: dict[str, Any] = {
         "state": result.state,
@@ -1627,7 +1645,7 @@ def run_verify(
     Exit 0 only when tests ran and all passed.
     """
     settings = Settings()
-    ignore = _evidence_ignore(project_root, settings)
+    ignore = evidence_ignore(project_root, settings)
     notes: list[str] = []
     payload: dict[str, Any] = {"state": "failed", "steps": [], "notes": notes}
 
@@ -1895,7 +1913,7 @@ def _yolo_size_gate(
 ) -> tuple[list[str], dict[str, Any]]:
     """Problems and report fields for the ``yolo`` size limit and planned files."""
     base = str(pr.get("baseRefName") or gitutils.default_branch(project_root))
-    ignore = _evidence_ignore(project_root, settings)
+    ignore = evidence_ignore(project_root, settings)
     size = merge_gate.measure_diff(project_root, f"origin/{base}", ignore=ignore)
     if size is None:
         return [f"could not measure the change against origin/{base}"], {}
@@ -1931,7 +1949,7 @@ def _apply_hands_off_gate(
         return
 
     proof = evidence.check(
-        project_root, ignore=_evidence_ignore(project_root, settings), ref="HEAD"
+        project_root, ignore=evidence_ignore(project_root, settings), ref="HEAD"
     )
     classified["evidence"] = proof.state
     problems = [] if proof.ok else [proof.reason]
@@ -2335,12 +2353,7 @@ def _render_pr_sync_text(
 # ---------------------------------------------------------------------------
 
 
-def run_resolve(
-    project_root: Path,
-    console: Console,
-    from_file: Path | None,
-    as_json: bool,
-) -> int:
+def resolve_payload(project_root: Path, from_file: Path | None) -> dict[str, Any]:
     """Resolve the issue-flow project root, GitHub repo slug, and branch context.
 
     A nearest scaffold (walking up from the start directory / active file)
@@ -2393,7 +2406,7 @@ def run_resolve(
             resolved, issueflows_dir=settings.issueflows_dir
         )
 
-    payload: dict[str, Any] = {
+    return {
         "project_root": str(resolved) if resolved else None,
         "repo": repo,
         "branch": branch,
@@ -2408,43 +2421,52 @@ def run_resolve(
         "resolved_via_workspace_default": via_workspace_default,
     }
 
+
+def run_resolve(
+    project_root: Path,
+    console: Console,
+    from_file: Path | None,
+    as_json: bool,
+) -> int:
+    """Report the resolved project root, repository, and branch."""
+    payload = resolve_payload(project_root, from_file)
     if as_json:
         _emit_json(console, payload)
-        return 0 if resolved is not None else 1
+        return 0 if payload["project_root"] else 1
 
-    if resolved is None:
+    if payload["project_root"] is None:
         console.print(
             "[red]No issue-flow scaffold found[/red] walking up from "
-            f"{start.resolve()}."
+            f"{(from_file or project_root).resolve()}."
         )
-        if workspace is not None and workspace.default is not None:
+        if payload["workspace_default"] is not None:
             console.print(
                 f"  [yellow]warn[/yellow]  workspace registry names "
-                f"'{escape(workspace.default)}' as default, but it is not a "
+                f"'{escape(payload['workspace_default'])}' as default, but it is not a "
                 "scaffolded member."
             )
         return 1
 
-    console.print(f"[bold]Project root[/bold]: {resolved}")
-    if via_workspace_default:
+    console.print(f"[bold]Project root[/bold]: {payload['project_root']}")
+    if payload["resolved_via_workspace_default"]:
         console.print(
             f"  [dim](workspace default from {project.WORKSPACE_FILENAME})[/dim]"
         )
-    if repo:
-        console.print(f"[bold]Repo[/bold]: {repo}")
-    if branch:
-        console.print(f"[bold]Branch[/bold]: {branch}")
-    if default_branch:
-        console.print(f"[bold]Default branch[/bold]: {default_branch}")
-    if sibling_roots:
+    if payload["repo"]:
+        console.print(f"[bold]Repo[/bold]: {payload['repo']}")
+    if payload["branch"]:
+        console.print(f"[bold]Branch[/bold]: {payload['branch']}")
+    if payload["default_branch"]:
+        console.print(f"[bold]Default branch[/bold]: {payload['default_branch']}")
+    if payload["sibling_roots"]:
         console.print(
-            f"[bold]Sibling scaffolds[/bold]: {len(sibling_roots)} "
+            f"[bold]Sibling scaffolds[/bold]: {len(payload['sibling_roots'])} "
             "(run lifecycle commands once per repo)"
         )
-    if workspace is not None and len(workspace.members) > 1:
+    if len(payload["workspace_members"]) > 1:
         console.print(
-            f"[bold]Workspace members[/bold]: {len(workspace.members)} "
-            f"(default: {escape(workspace.default) if workspace.default else 'none'})"
+            f"[bold]Workspace members[/bold]: {len(payload['workspace_members'])} "
+            f"(default: {escape(payload['workspace_default'] or 'none')})"
         )
     return 0
 
