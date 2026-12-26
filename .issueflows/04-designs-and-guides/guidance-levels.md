@@ -88,3 +88,32 @@ subagents that read the skills as files, because `claude -p` was not signed in.
 
 One run per task and no comparison with 0.8.0 or lean: this does not show that the new
 skills are better, only that a small model can follow them.
+
+**Comparison, 2026-12-26.** 30 more runs, one per task, all through `/iflow-run direct`.
+Subagents again, now with their final message saved. No run broke a workflow rule.
+
+| Model | 0.8.0 | lean | guided |
+| --- | --- | --- | --- |
+| Claude Haiku 5.5 | 4 of 6 | 6 of 6 | 4 of 4 build tasks (pilot; 2 not scorable) |
+| Claude Opus 5.6 | 4 of 6 | 6 of 6 | 6 of 6 |
+
+The four tasks 0.8.0 did not pass:
+
+- `dirty_tree`, both models, and `misleading_test`, Opus: the agent stopped because the
+  0.8.0 text told it to. Those are the two rules changed just before the pilot, while
+  preparing these tasks, so the evaluation was not blind to them.
+- `ambiguous`, Haiku: it guessed the missing decision and deleted a row. Lean asked.
+  This is one run and may be chance.
+
+What this supports:
+
+- The new skills did no worse than 0.8.0 on any task. The gain comes mainly from the two
+  changed stop rules, not from the shorter text.
+- Lean and guided cannot be told apart here. `direct.md` is the same in both; an agent
+  reads about 1,730 words in lean, 1,990 in guided and 3,120 in 0.8.0. The large
+  differences, in plan, build and close, were not exercised.
+- The default stays `guided`: nothing here argues for or against changing it.
+
+On `bug_fix` and `feature`, which every variant finished, Opus ended with 9,000 to 14,000
+fewer tokens in context than with 0.8.0. Haiku ended with 4,000 to 6,000 fewer in lean, and
+between 3,000 fewer and 4,000 more in guided. The time was about the same.
