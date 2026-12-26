@@ -4,7 +4,7 @@ description: >-
   Implements the plan for the focus issue and shows evidence that each
   acceptance criterion holds.
 disable-model-invocation: true
-issue-flow-version: 0.8.0
+issue-flow-version: 0.9.0
 ---
 
 # issue-flow — issue build (`/iflow-build`)

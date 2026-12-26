@@ -4,7 +4,7 @@ description: >-
   Writes issueN_plan.md: what done means, how to check it, and what is
   still open. Stops for the user's approval when the plan needs it.
 disable-model-invocation: true
-issue-flow-version: 0.8.0
+issue-flow-version: 0.9.0
 ---
 
 # issue-flow — issue plan (`/iflow-plan`)
