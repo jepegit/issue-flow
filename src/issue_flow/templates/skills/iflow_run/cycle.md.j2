@@ -17,7 +17,7 @@ Best when every queued issue is yolo-fit (small, low-risk, well-specified, test-
 
 Non-yolo merge policy:
 
-- **`merge`** — land the PR exactly like the yolo lane. The up-front batch confirm already covers it; a `yolo: no` judgment means “needs a plan on record”, which the lane produces, not “needs a human at merge time”.
+- **`merge`** — land the PR like the yolo lane, with the same evidence and CI gate but no size limit. The up-front batch confirm already covers it; a `yolo: no` judgment means “needs a plan on record”, which the lane produces, not “needs a human at merge time”.
 - **`pr-only`** — open the PR (normal `/iflow-close`, no merge), record `- [~] #<N> — <title> — PR open <url> (pr-only)` in `cycle_status.md`, and **continue**. The next queued issue branches from the **default branch**, not the open PR; if it depends on the open one (`Depends on #N`), branch from that PR's head instead and note `stacked on #N` in `cycle_status.md` so close can pass `issue-flow agent sync-branch --base <parent>` when the parent squash-lands first.
 - **`stop`** — halt at the first `yolo: false` issue before starting it (the pre-`nonyolo` behaviour). Record `stopped: non-yolo lane disabled` and the not-reached issues; leave the repo clean on default.
 
@@ -57,14 +57,14 @@ Both lanes share the same **stop conditions** (step 6): tests failing, a scope c
 5. **Per-issue loop.** For each issue in order, from a clean default branch:
    - mark it `in-progress` in `cycle_status.md`, then create/switch to its `<N>-<slug>` branch.
    - **yolo lane** (`yolo: true`): follow `{{ agent_dir }}/skills/iflow-run/yolo.md` **verbatim** — including its own preflight (refuse on default branch, refuse with dirty unrelated changes, tests pass up front) and its consolidated-confirm step, which the up-front batch confirm in step 3 satisfies for every issue.
-   - **non-yolo lane** (`yolo: false`): apply the `nonyolo` policy. `stop` → step 7 with reason `non-yolo lane disabled`, before any work on the issue. Otherwise run the same chain as yolo (`capture → plan → build`, the batch confirm standing in for the plan's confirm) and then `close yolo` (policy `merge`) or plain `close` (policy `pr-only`). Same preflight, same scope check, same test gate — the lane changes nothing about safeguards.
+   - **non-yolo lane** (`yolo: false`): apply the `nonyolo` policy. `stop` → step 7 with reason `non-yolo lane disabled`, before any work on the issue. Otherwise run the same chain as yolo (`capture → plan → build`, the batch confirm standing in for the plan's confirm) and then `close yolo` with the `--hands-off` merge gate, which has no size limit (policy `merge`) or plain `close` (policy `pr-only`). Same preflight, same scope check, same test gate — the lane changes nothing about safeguards.
    - after close merges (or, for `pr-only`, opens the PR) and the working copy is back on the default branch, record the outcome in `cycle_status.md` (`- [x] #<N> — <title> — merged <PR-url>` / `- [~] … — PR open <url> (pr-only)`) and continue to the next issue.
    - A merge attempt that reports the PR is **already merged** (someone landed it while checks ran) is a **success**: pull the default branch and record `merged` normally.
    - Every yolo safeguard stays in force. A safeguard that trips is a **stop condition** (step 6).
 
 6. **Strictly-necessary-input rule.** Between issues the cycle runs unattended. **Stop and ask only** when:
    a. tests or lint fail in a way you cannot fix within the current issue's scope;
-   b. a merge is refused, or a sync with the default branch will not complete — **but** a refusal whose only conflicts are **bookkeeping** is **not** a stop: additive `{{ history_file }}` bullets, additive bullets / table rows in `{{ issueflows_dir }}/{{ designs_folder }}/*.md`, or an `issue<N>_status.md` file. Close's sync step (`issue-flow agent sync-branch`) resolves those keep-both and retries the merge once; when the branch is stacked on a squash-landed parent the sync auto-detects it (`base_detected`) and replays only the child's commits. Stop only when the sync itself exits 1 (a product-code conflict, or a heading/prose conflict the resolver refuses), or the retry is refused again;
+   b. a merge is refused, checks are still pending when the time is up, or a sync with the default branch will not complete — **but** a refusal whose only conflicts are **bookkeeping** is **not** a stop: additive `{{ history_file }}` bullets, additive bullets / table rows in `{{ issueflows_dir }}/{{ designs_folder }}/*.md`, or an `issue<N>_status.md` file. Close's sync step (`issue-flow agent sync-branch`) resolves those keep-both and retries the merge once; when the branch is stacked on a squash-landed parent the sync auto-detects it (`base_detected`) and replays only the child's commits. Stop only when the sync itself exits 1 (a product-code conflict, or a heading/prose conflict the resolver refuses), or the retry is refused again;
    c. the issue spec is ambiguous, contradictory, or turns out **not** small (the scope check aborts). On the **non-yolo lane** the “not small” half is advisory: `yolo: no` already said the issue is not small, so the size itself is not a stop — ambiguity or contradiction still is;
    d. an action would fall **outside the confirmed queue** (touching an unlisted issue, an unrelated dirty file, a destructive op).
    Anything else — routine implementation choices, passing tests, clean merges — proceeds without asking.
@@ -75,7 +75,7 @@ Both lanes share the same **stop conditions** (step 6): tests failing, a scope c
 
 8. **Finish.** When the queue is exhausted (or halted), finalize `cycle_status.md` (mark it `- [x] Done`) and move it to `{{ issueflows_dir }}/{{ solved_folder }}/cycle_status_<YYYY-MM-DD>.md` so it is archived, not re-detected as in-flight.
 
-9. **Batch report.** Summarize the whole run: per issue — number, title, PR URL, merge result (merged / queued via `--auto` / failed-and-skipped / not reached), and duration if tracked; then the queue items **skipped** (closed), **blocked** (with blockers), and — on a halt — the **stop reason** and which issues were **not reached**.{% if auto_cleanup %} When every reached issue merged and the tree is clean on the default branch, follow `/iflow-cleanup` once (`auto_cleanup = true`; it does not merge). If any merge is only queued, stop and report instead of cleaning up.{% elif remind_cleanup %} End by reminding the user to run `/iflow-cleanup` once to prune the merged local branches.{% endif %}
+9. **Batch report.** Summarize the whole run: per issue — number, title, PR URL, merge result (merged / failed-and-skipped / not reached), and duration if tracked; then the queue items **skipped** (closed), **blocked** (with blockers), and — on a halt — the **stop reason** and which issues were **not reached**.{% if auto_cleanup %} When every reached issue merged and the tree is clean on the default branch, follow `/iflow-cleanup` once (`auto_cleanup = true`; it does not merge).{% elif remind_cleanup %} End by reminding the user to run `/iflow-cleanup` once to prune the merged local branches.{% endif %}
 
 ## Resuming
 
@@ -128,7 +128,7 @@ landed). Everything else still trips step 6b. For experimental concurrent work, 
 - **Sequential is the default and floor.** Parallelism (`parallel:<n>`) is opt-in and experimental; refusing it must always leave a working sequential run.
 - Never weaken a yolo safeguard to keep the cycle moving — safeguards are stop conditions, not obstacles. The non-yolo lane changes *how a PR lands*; the same safeguards always run.
 - A `yolo: false` issue is **not** a stop condition by itself unless the policy is `nonyolo:stop`; list the non-yolo issues in the confirm so the operator sees the lane before the run starts.
-{% if auto_cleanup %}- When the batch finished with every reached PR merged, run `/iflow-cleanup` once (`auto_cleanup = true`). A queued merge is not merged: stop and report.
+{% if auto_cleanup %}- When the batch finished with every reached PR merged, run `/iflow-cleanup` once (`auto_cleanup = true`).
 {% else %}- Never run `/iflow-cleanup` from this skill; batch branch deletion still needs the user to see the merged PRs first.
 {% endif %}
 - One consolidated confirm covers the batch; never silently expand the queue beyond what was confirmed.

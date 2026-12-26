@@ -62,13 +62,7 @@ Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and
 
 ## Steps
 
-1. **Sanity check.** Run the project test suite (e.g. `uv run pytest`) and any checks the repo relies on.
- **Essential tests:** run `pytest -m essential` (via the project's
- documented runner) as the required local sanity gate; *remind* that the full
- suite belongs on schedule/release CI when dual workflows exist (see
- `.issueflows/04-designs-and-guides/essential-tests.md`). If the project
- has no essential CI yet, still run essential locally and note the gap. A failing
- essential suite blocks the close unless the user explicitly agrees to skip it. If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner before committing. Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `.issueflows/04-designs-and-guides/`. After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.
+1. **Sanity check.** If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner first. Run `issue-flow agent verify --json` (the project's tests) and any other checks the repo relies on. Exit 1 blocks the close; `no tests ran` is also a failure. With `essential_tests` on, it runs `pytest -m essential` plus every test file this branch changed, so an unmarked new test still counts. The full suite belongs on schedule/release CI (see `.issueflows/04-designs-and-guides/essential-tests.md`); add `--full` to run it here. Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `.issueflows/04-designs-and-guides/`. After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.
 
 1a. **Essential tests review.**
 
@@ -90,11 +84,11 @@ Marker: `@pytest.mark.essential`. Contract:
 
 3. **Changelog trailers.** Unless `nohistory`, read `changelog.md` and put `Changelog`, `Changelog-Date`, and `Changelog-Id` trailers at the end of the commit message. **Never edit or stage `HISTORY.md` on the issue branch.** Write the trailers without a confirm prompt. Do this even when an early draft PR exists. Changelog changes happen only in this step, before the commit.
 
-4. **Issue tracking.** Update `issue<N>_status.md` (what is done, what remains). Tick `- [x] Done` only when fully resolved. Then move the `issue<N>_*` group to `.issueflows/03-solved-issues/` (done) or `.issueflows/02-partly-solved-issues/` (not done).
+4. **Issue tracking.** Update `issue<N>_status.md` (what is done, what remains). Tick `- [x] Done` only when fully resolved **and** `issue-flow agent verify --check --json` exits 0: tests passed on exactly this code. When it reports `stale` (a version bump, a formatter, a late edit), run `issue-flow agent verify --json` again. Then move the `issue<N>_*` group to `.issueflows/03-solved-issues/` (done) or `.issueflows/02-partly-solved-issues/` (not done).
 
 5. **Commit.** Check `git status`. If any change is not relevant to this issue, name it and ask whether to include it. Stage intentionally (include `pyproject.toml` / `uv.lock` after a bump). Write the message in full sentences: what changed and why.
 
-6. **Sync with the default branch.** Run `issue-flow agent sync-branch --json`. It replays the branch onto `origin/<default>` and resolves additive bookkeeping conflicts. On exit 1, report its `notes` and **stop**. Read `sync.md` for stacked branches or when the CLI is missing.
+6. **Sync with the default branch.** Run `issue-flow agent sync-branch --json`. It replays the branch onto `origin/<default>` and resolves additive bookkeeping conflicts. On exit 1, report its `notes` and **stop**. Then repeat `issue-flow agent verify --check --json`: when the sync brought in new code the evidence is stale, so run `issue-flow agent verify --json` and stop if it fails. Read `sync.md` for stacked branches or when the CLI is missing.
 
 7. **Push.** Push to `origin`. When step 6 rewrote the branch (`needs_force_push: true`), use `git push --force-with-lease`. Never a bare `--force`; never against the default branch.
 
@@ -128,7 +122,7 @@ Bash accepts the same `--body-file` / `-F` flags. Use that pattern for every mul
 If `git pull --ff-only` fails on default (or home default is ahead of origin), run `issue-flow agent default-sync --json` (classify-only) and print ahead/behind, the unique commits, and its `action`: `even` / `ff_only` → retry the pull; `report_ahead` → show the commits, never silent-push; `tracking_pr` / `replay_tracking` → move the commits to a chore branch and open a small PR; `stop_product` → stop, the user decides. Never rebase default, force-push default, or push default to skip CI.
 
 
-9a. **Remove the issue worktree.** Skip when: no linked worktree for `<N>` (`inplace`); input included `stay`; the PR is still `draft`; a `yolo` merge failed or was only queued via `--auto`; the worktree is dirty (report paths and leave the folder — never `--force`).
+9a. **Remove the issue worktree.** Skip when: no linked worktree for `<N>` (`inplace`); input included `stay`; the PR is still `draft`; a `yolo` merge did not happen; the worktree is dirty (report paths and leave the folder — never `--force`).
    - Run from **home**: `issue-flow agent worktree-remove <N> -C <home> --json`.
    - This project has `auto_remove_worktree = true`: remove without asking.
    - Never delete the issue branch here. Continue from **home**.

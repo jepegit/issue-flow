@@ -29,9 +29,11 @@ See also [skill-behaviour-knobs.md](./skill-behaviour-knobs.md) and the living
    row, confirm before bulk edits.
 4. **Doctor sweep:** full-suite audit vs registry (drift, suite-too-large,
    demotions) — off-path, consolidated confirm before marker churn.
-5. **Close sanity when enabled:** run essential (`pytest -m essential`);
-   *remind* that full/scheduled coverage exists. Do not skip a failing essential
-   suite.
+5. **Local gate when enabled:** `issue-flow agent verify` runs `pytest -m essential`
+   **and** every test file the branch changed (a changed `conftest.py` selects its
+   folder). The marker alone would deselect a new, unmarked test, so a failing test
+   could be closed as done. A run that collects no tests (pytest exit code 5) is a
+   failure. `--full` runs the whole suite.
 
 ## Non-goals (v1)
 

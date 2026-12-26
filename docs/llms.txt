@@ -14,6 +14,7 @@
 - [Prepare for a capable model](https://issue-flow.readthedocs.io/en/latest/how-to/capable-model/): `issue-flow prep fable` re-renders skills for Claude Fable 5.2 and similar models.
 - [Command reference](https://issue-flow.readthedocs.io/en/latest/issue-workflow/): every command in detail (one table, then one section per command).
 - [CLI reference](https://issue-flow.readthedocs.io/en/latest/cli/): `init`, `update`, `workspace`, `agent`, completion.
+- Before close: `issue-flow agent verify` runs the local test gate (essential + changed tests, or the full suite).
 - After `/iflow-close` (non-yolo): `issue-flow agent pr-ready [N] [--watch]` classifies merge-ready; never merges.
 
 ## Do not

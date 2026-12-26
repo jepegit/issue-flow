@@ -296,6 +296,37 @@ outside close wording and asked for `gh run watch` by name.
 **Link.** Issues #172 / #220 / #317; `issue172_plan.md`, `issue220_plan.md`,
 `issue317_plan.md`.
 
+<a id="verified-close-and-merge"></a>
+
+## Verified close and merge
+
+**Context.** A repository without branch protection accepts a merge at any time,
+so "try `gh pr merge` first" could land a PR with red or pending CI, and
+`--auto` merges at once there. "Tests pass" was the agent's own statement.
+This section replaces the **Yolo merge** and `--auto` parts of the section above.
+
+**Decision.**
+
+- `issue-flow agent verify` runs the tests and records evidence: commit, hash of
+  the code, commands, exit codes, counts, time. `--check` accepts it only for
+  exactly the same code. `- [x] Done` needs that check to pass.
+- The hash is `git write-tree` on a temporary index without `.issueflows/` and
+  `graphify-out/`. It survives a commit, and changes with any code edit, version
+  bump, or rebase that brings in new code.
+- Evidence lives in the worktree's git folder. In the tracking folder it would
+  have to be committed after the tests ran, and every PR would carry it.
+- A merge without a person needs `agent pr-ready --yolo` (or `--hands-off` on the
+  cycle's non-yolo lane) to exit 0. `gh pr view` does not say which checks are
+  required, so in practice every failing or pending check blocks, also a bot's.
+- When workflows exist, a check from a bot is not enough: a GitHub Actions check
+  must have reported, and with `--watch` the PR must look ready twice in a row.
+- "No CI" is a text check of the workflow files. When it finds CI that never
+  reports, the PR stays open: the mistake costs a manual merge, not a bad one.
+- Unplanned files are reported, not blocked: plans are rarely complete.
+
+**Limit.** Evidence guards against mistakes, not against an agent that edits the
+file by hand.
+
 <a id="gh-repo-view-positional"></a>
 
 ## `gh repo view` takes a positional repo

@@ -10,7 +10,7 @@ Read this to **finish one issue with a capable model**: implement, keep the book
 
 3. **Archived issue.** Stop when `issue<N>_*` already lives under `02-partly-solved-issues/` or `03-solved-issues/`. Re-open only through `/iflow-pick <N>`.
 
-4. **Tests up front.** Run `pytest -m essential` through the project's runner. Stop when the suite fails.
+4. **Tests up front.** Run `issue-flow agent verify --json`. Stop on exit 1.
 
 ## Chain
 
@@ -20,7 +20,7 @@ Read this to **finish one issue with a capable model**: implement, keep the book
 
 3. **Implement.** Read the design note under `.issueflows/04-designs-and-guides/` that matches the area. When `graphify-out/graph.json` exists, run `graphify query`, `graphify path`, or `graphify explain` before a broad search. After code edits, run `issue-flow graphify -C <project_root>` (AST `update` only). When graphify is missing or the command exits non-zero, report that once and continue with grep. Prefer `issue-flow agent … --json` when a helper already answers the question.
 
-4. **Tests again.** Same gate as preflight. Stop when the suite fails.
+4. **Tests again.** Run `issue-flow agent verify --json`, which covers the essential suite and every test file this issue changed. Stop on exit 1.
    **Registry.** For tests this issue added or changed, write the row in `.issueflows/04-designs-and-guides/test-registry.md` (`@pytest.mark.essential` or leave unmarked). Whole-suite reclassification stays with `/iflow-status doctor`.
 
 5. **Close.** Follow `/iflow-close` with the yolo token absent, and follow `changelog.md` in the `iflow-close` skill for the trailers. Update the status checkbox, move the `issue<N>_*` group by that checkbox, and add `Changelog`, `Changelog-Date`, and `Changelog-Id` trailers. Leave `HISTORY.md` unedited and unstaged on the issue branch. Commit, run `issue-flow agent sync-branch --json`, push, and open or update the PR (`Closes #<N>`). Stop with the PR URL. Stay on the issue branch. `/iflow-cleanup` waits for the user.

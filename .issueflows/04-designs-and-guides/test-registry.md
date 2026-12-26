@@ -66,3 +66,6 @@ current issue**. `/iflow-doctor` may audit the whole suite against this table.
 | `tests/test_command_surface.py::test_mode_file_prohibitions_do_not_creep_back` | no | no | mode-file templates under `templates/skills/iflow_*/` | #410 | Ratchet: total `do not` / `never` hits ≤ `MODE_PROHIBITION_CAP`; lower the cap after a pass |
 | `tests/test_hooks.py` (module) | no | no | `hooks.install` / `uninstall` / `status` / `refresh_installed` / `run_pre_commit` | #101 | Real temp git repos; one test drives `git commit` through the installed hook |
 | `tests/test_tracking.py::test_plan_sweep_done_only_skips_unfinished` | no | no | `tracking.plan_sweep(done_only=True)` | #101 | Pure tmp-dir |
+| `tests/test_agent_verify.py` (module) | no | no | `verify.*`, `agent.run_verify` | — | Real temp git repos and nested pytest runs; an unmarked failing test must block; evidence goes stale on any later code edit |
+| `tests/test_merge_gate_config.py` (module) | no | no | `test_command`, `yolo_max_files`, `yolo_max_lines` settings | — | Pure tmp-dir |
+| `tests/test_merge_gate.py` (module) | no | no | `merge_gate.*`, `agent.run_pr_ready(hands_off / yolo)` | — | Real temp git repos, faked PR; red or pending CI must stop a merge without branch protection |

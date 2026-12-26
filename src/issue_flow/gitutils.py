@@ -475,6 +475,43 @@ def merge_base(cwd: Path, a: str, b: str) -> str | None:
     return _stdout([GIT, "merge-base", a, b], cwd) or None
 
 
+def changed_paths_since(cwd: Path, base_ref: str) -> list[str] | None:
+    """Paths changed since the branch left ``base_ref``, relative to ``cwd``.
+
+    Covers commits, uncommitted edits and untracked files under ``cwd``.
+    ``None`` when there is no common ancestor or git fails.
+    """
+    base = merge_base(cwd, "HEAD", base_ref)
+    if base is None:
+        return None
+    changed = _stdout([GIT, "diff", "--name-only", "--relative", "-z", base], cwd)
+    untracked = _stdout([GIT, "ls-files", "--others", "--exclude-standard", "-z"], cwd)
+    if changed is None or untracked is None:
+        return None
+    return sorted({p for p in (changed + "\0" + untracked).split("\0") if p})
+
+
+def diff_numstat(cwd: Path, base_ref: str) -> dict[str, int] | None:
+    """Changed lines (added + removed) per file for ``base_ref...HEAD``.
+
+    A renamed file is listed under its new path; a binary file counts 0 lines.
+    """
+    result = _run([GIT, "diff", "--numstat", "-z", f"{base_ref}...HEAD"], cwd)
+    if result is None or result.returncode != 0:
+        return None
+    stats: dict[str, int] = {}
+    fields = iter((result.stdout or "").split("\0"))
+    for entry in fields:
+        if not entry:
+            continue
+        added, removed, path = entry.split("\t", 2)
+        if not path:  # rename: old and new path follow as separate fields
+            next(fields)
+            path = next(fields)
+        stats[path] = sum(int(n) for n in (added, removed) if n.isdigit())
+    return stats
+
+
 def content_landed(cwd: Path, ref: str, base_ref: str) -> bool | None:
     """True when every file ``ref`` changed since forking off ``base_ref`` is
     byte-identical on ``base_ref`` now.
@@ -1678,7 +1715,7 @@ def gh_pr_view(
     argv += [
         "--json",
         "number,title,url,headRefName,mergeable,mergeStateStatus,"
-        "baseRefName,state,isDraft,reviewDecision,statusCheckRollup",
+        "baseRefName,state,isDraft,reviewDecision,statusCheckRollup,headRefOid",
     ]
     if repo:
         argv += ["--repo", repo]

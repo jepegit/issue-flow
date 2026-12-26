@@ -1,4 +1,4 @@
-Skip when: no linked worktree for `<N>` (`inplace`); input included `stay`; the PR is still `draft`; a `yolo` merge failed or was only queued via `--auto`; the worktree is dirty (report paths and leave the folder — never `--force`).
+Skip when: no linked worktree for `<N>` (`inplace`); input included `stay`; the PR is still `draft`; a `yolo` merge did not happen; the worktree is dirty (report paths and leave the folder — never `--force`).
    - Run from **home**: `issue-flow agent worktree-remove <N> -C <home> --json`.
 {%- if auto_remove_worktree %}
    - This project has `auto_remove_worktree = true`: remove without asking.

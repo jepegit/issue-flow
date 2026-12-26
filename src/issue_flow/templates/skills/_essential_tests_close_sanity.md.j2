@@ -1,11 +1,3 @@
-{%- if essential_tests and test_runner == "pytest" %}
- **Essential tests:** run `pytest -m {{ essential_marker }}` (via the project's
- documented runner) as the required local sanity gate; *remind* that the full
- suite belongs on schedule/release CI when dual workflows exist (see
- `{{ issueflows_dir }}/{{ designs_folder }}/essential-tests.md`). If the project
- has no essential CI yet, still run essential locally and note the gap. A failing
- essential suite blocks the close unless the user explicitly agrees to skip it.
-{%- elif essential_tests and test_runner != "pytest" %}
- **Essential tests:** unsupported `test_runner={{ test_runner }}` — run the
- full suite as usual; invite a contribution for this runner.
+{%- if essential_tests and test_runner == "pytest" %} With `essential_tests` on, it runs `pytest -m {{ essential_marker }}` plus every test file this branch changed, so an unmarked new test still counts. The full suite belongs on schedule/release CI (see `{{ issueflows_dir }}/{{ designs_folder }}/essential-tests.md`); add `--full` to run it here.
+{%- elif essential_tests and test_runner != "pytest" %} **Essential tests:** unsupported `test_runner={{ test_runner }}`; use `--full`, and invite a contribution for this runner.
 {%- endif -%}

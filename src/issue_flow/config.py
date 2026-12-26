@@ -34,7 +34,10 @@ from issue_flow.modes import (
     DEFAULT_AUTO_REMOVE_WORKTREE,
     DEFAULT_WORKTREE_FIRST,
     DEFAULT_WORKTREES_DIR,
+    DEFAULT_TEST_COMMAND,
     DEFAULT_WORKTREES_IN_WORKSPACE,
+    DEFAULT_YOLO_MAX_FILES,
+    DEFAULT_YOLO_MAX_LINES,
     DEFAULT_AUTO_ADVERSARIAL_LOOPS,
     DEFAULT_CYCLE_MAX_ISSUES,
     DEFAULT_CYCLE_NONYOLO,
@@ -589,6 +592,37 @@ class Settings:
             ),
         )
 
+    def resolve_test_command(self, project_root: Path) -> str:
+        """Resolve the test command for ``agent verify`` (``""`` = detect)."""
+        persisted = modes_module.read_test_command(self.config_path(project_root))
+        if persisted is not None:
+            return persisted
+        user = self.user_global_or("test_command", None)
+        if user is not None:
+            return str(user).strip()
+        return (os.getenv("ISSUEFLOW_TEST_COMMAND") or DEFAULT_TEST_COMMAND).strip()
+
+    def resolve_yolo_max_files(self, project_root: Path) -> int:
+        """Resolve the most files a hands-off yolo merge may change (0 = no limit)."""
+        return self._resolve_yolo_limit(
+            project_root, "yolo_max_files", DEFAULT_YOLO_MAX_FILES
+        )
+
+    def resolve_yolo_max_lines(self, project_root: Path) -> int:
+        """Resolve the most lines a hands-off yolo merge may change (0 = no limit)."""
+        return self._resolve_yolo_limit(
+            project_root, "yolo_max_lines", DEFAULT_YOLO_MAX_LINES
+        )
+
+    def _resolve_yolo_limit(self, project_root: Path, key: str, default: int) -> int:
+        persisted = modes_module.read_yolo_limit(self.config_path(project_root), key)
+        if persisted is not None:
+            return persisted
+        user = self.user_global_or(key, None)
+        if isinstance(user, int) and not isinstance(user, bool) and user >= 0:
+            return user
+        return _env_limit(f"ISSUEFLOW_{key.upper()}", default)
+
     def resolve_pr_merge_method(self, project_root: Path) -> str:
         """Resolve the ``gh pr merge`` method for yolo close (squash/merge/rebase)."""
         persisted = modes_module.read_pr_merge_method(self.config_path(project_root))
@@ -1045,6 +1079,15 @@ class Settings:
                 "ISSUEFLOW_WORKTREES_IN_WORKSPACE",
                 default=DEFAULT_WORKTREES_IN_WORKSPACE,
             ),
+            "test_command": (
+                os.getenv("ISSUEFLOW_TEST_COMMAND") or DEFAULT_TEST_COMMAND
+            ).strip(),
+            "yolo_max_files": _env_limit(
+                "ISSUEFLOW_YOLO_MAX_FILES", DEFAULT_YOLO_MAX_FILES
+            ),
+            "yolo_max_lines": _env_limit(
+                "ISSUEFLOW_YOLO_MAX_LINES", DEFAULT_YOLO_MAX_LINES
+            ),
             "pr_merge_method": pr_merge or DEFAULT_PR_MERGE_METHOD,
             "cycle_max_issues": cycle_max_issues,
             "cycle_onfail": cycle_onfail or DEFAULT_CYCLE_ONFAIL,
@@ -1127,6 +1170,9 @@ class Settings:
             "worktree_first": self.resolve_worktree_first(project_root),
             "worktrees_dir": self.resolve_worktrees_dir(project_root),
             "worktrees_in_workspace": self.resolve_worktrees_in_workspace(project_root),
+            "test_command": self.resolve_test_command(project_root),
+            "yolo_max_files": self.resolve_yolo_max_files(project_root),
+            "yolo_max_lines": self.resolve_yolo_max_lines(project_root),
             "pr_merge_method": self.resolve_pr_merge_method(project_root),
             "cycle_max_issues": self.resolve_cycle_max_issues(project_root),
             "cycle_onfail": self.resolve_cycle_onfail(project_root),
@@ -1264,6 +1310,12 @@ class Settings:
             "essential_marker": self.resolve_essential_marker(project_root),
             "essential_review": self.resolve_essential_review(project_root),
         }
+
+
+def _env_limit(name: str, default: int) -> int:
+    """Read a non-negative integer env var; anything else means ``default``."""
+    raw = (os.getenv(name) or "").strip()
+    return int(raw) if raw.isdecimal() else default
 
 
 def _env_flag(name: str, default: bool = False) -> bool:

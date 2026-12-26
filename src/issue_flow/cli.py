@@ -901,6 +901,43 @@ def agent_pr_sync(
     )
 
 
+@agent_app.command("verify")
+def agent_verify(
+    project_dir: Path = _PROJECT_DIR_OPTION,
+    full: bool = typer.Option(
+        False, "--full", help="Run the full suite even when essential_tests is on."
+    ),
+    check: bool = typer.Option(
+        False,
+        "--check",
+        help="Run nothing; report whether the last run covers the current code.",
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit a machine-readable JSON object."
+    ),
+) -> None:
+    """Run the project's tests as the local gate for close and merge.
+
+    With ``essential_tests`` on, runs the essential suite plus every test file
+    the branch changed; otherwise the full suite. The command comes from
+    ``test_command`` (empty = detect). Exit 0 only when tests ran and passed:
+    a run that collects no tests is a failure.
+
+    Each run records evidence (commit, hash of the code, commands, counts, time)
+    in the worktree's git folder. ``--check`` exits 0 only when that evidence
+    passed on exactly the current code; any later code edit makes it stale.
+    """
+    from issue_flow.agent import run_verify, run_verify_check
+
+    if check:
+        raise typer.Exit(
+            code=run_verify_check(project_dir, _console, as_json=json_output)
+        )
+    raise typer.Exit(
+        code=run_verify(project_dir, _console, full=full, as_json=json_output)
+    )
+
+
 @agent_app.command("pr-ready")
 def agent_pr_ready(
     number: int | None = typer.Argument(
@@ -921,13 +958,26 @@ def agent_pr_ready(
         "--repo",
         help="owner/repo (default: origin remote).",
     ),
+    hands_off: bool = typer.Option(
+        False,
+        "--hands-off",
+        help="Also require fresh test evidence for the PR head, and CI if there is any.",
+    ),
+    yolo: bool = typer.Option(
+        False,
+        "--yolo",
+        help="Like --hands-off, plus the yolo_max_files / yolo_max_lines limits.",
+    ),
 ) -> None:
     """Classify whether a PR is allowed to merge. Never merges.
 
     Exit 0 only when ``state`` is ``ready``. ``--watch`` polls (``~15s``)
     until ready, blocked, or ``checks_watch_minutes`` elapses. Used after
-    ``/iflow-close`` when the question is merge-ready; yolo still owns
-    ``gh pr merge`` / ``gh pr checks --watch``.
+    ``/iflow-close`` when the question is merge-ready.
+
+    A merge without a person must pass ``--yolo`` or ``--hands-off`` first: the
+    tests passed on exactly the PR's code, no check is failing or pending, and
+    a repository without CI is named as such. An already ``merged`` PR exits 0.
     """
     from issue_flow.agent import run_pr_ready
 
@@ -939,6 +989,8 @@ def agent_pr_ready(
             watch=watch,
             as_json=json_output,
             repo=repo,
+            hands_off=hands_off,
+            yolo=yolo,
         )
     )
 
@@ -1569,7 +1621,8 @@ def config_add(
     ``early_pr``, ``fix_auto_name``, ``confirm_changelog_update``,
     ``defer_changelog``,
     ``essential_tests``, ``test_runner``, ``essential_marker``,
-    ``essential_review``, ``pstack_skills``
+    ``essential_review``, ``test_command``, ``yolo_max_files``,
+    ``yolo_max_lines``, ``pstack_skills``
     — taking each from its ``ISSUEFLOW_*`` env var when set, else the default.
     Other ``ISSUEFLOW_*`` settings are environment-only and are not written
     here. Existing files are left untouched unless ``--force`` is passed.

@@ -4,7 +4,7 @@ These functions back ``issue-flow status`` (human-facing, top-level) and the
 ``issue-flow agent ...`` sub-commands (``state`` / ``preflight`` / ``switchback`` /
 ``default-sync`` / ``sync-branch`` / ``branches`` / ``version-plan`` / ``resolve`` /
 ``open-workspace`` / ``worktree-add`` / ``worktree-list`` / ``worktree-remove`` /
-``sweep`` / ``archive`` / ``capture`` / ``sub-issue-add``) that exist so AI agents
+``sweep`` / ``archive`` / ``capture`` / ``sub-issue-add`` / ``verify``) that exist so AI agents
 can ask the tool for a deterministic answer instead of re-deriving lifecycle
 state by hand on every run.
 
@@ -18,10 +18,13 @@ and notes the gap — mirroring the scaffolded ``/iflow-status`` contract.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import time
+from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -31,13 +34,16 @@ from rich.markup import escape
 
 from issue_flow import (
     epic_session,
+    evidence,
     gitutils,
     history,
+    merge_gate,
     modes,
     project,
     readiness,
     skill_lint,
     tracking,
+    verify,
 )
 from issue_flow.config import Settings
 from issue_flow.editors import DEFAULT_EDITOR, EDITORS
@@ -1570,6 +1576,144 @@ def _pr_needs_sync(pr: dict[str, Any]) -> bool:
     return False
 
 
+# ---------------------------------------------------------------------------
+# agent verify
+# ---------------------------------------------------------------------------
+
+
+def _changed_test_targets(project_root: Path) -> list[str] | None:
+    """Changed tests versus ``origin/<default>`` (or the local default branch)."""
+    default = gitutils.default_branch(project_root)
+    targets = verify.changed_test_targets(project_root, f"origin/{default}")
+    if targets is None:
+        targets = verify.changed_test_targets(project_root, default)
+    return targets
+
+
+def _evidence_ignore(project_root: Path, settings: Settings) -> list[str]:
+    """Repo-relative folders whose changes do not make test evidence stale."""
+    root = gitutils.repo_root(project_root)
+    folders = [settings.issueflows_dir, "graphify-out"]
+    if root is None:
+        return folders
+    prefix = Path(os.path.relpath(project_root.resolve(), root.resolve()))
+    return [(prefix / folder).as_posix() for folder in folders]
+
+
+def run_verify_check(project_root: Path, console: Console, *, as_json: bool) -> int:
+    """Exit 0 only when the last test run passed on exactly the current code."""
+    settings = Settings()
+    result = evidence.check(
+        project_root, ignore=_evidence_ignore(project_root, settings)
+    )
+    payload: dict[str, Any] = {
+        "state": result.state,
+        "steps": (result.record or {}).get("steps", []),
+        "evidence": result.record,
+        "notes": [result.reason],
+    }
+    if as_json:
+        _emit_json(console, payload)
+    else:
+        _render_verify_text(console, payload)
+    return 0 if result.ok else 1
+
+
+def run_verify(
+    project_root: Path, console: Console, *, full: bool, as_json: bool
+) -> int:
+    """Run the local test gate and record evidence of what was tested.
+
+    Exit 0 only when tests ran and all passed.
+    """
+    settings = Settings()
+    ignore = _evidence_ignore(project_root, settings)
+    notes: list[str] = []
+    payload: dict[str, Any] = {"state": "failed", "steps": [], "notes": notes}
+
+    def emit() -> int:
+        if as_json:
+            _emit_json(console, payload)
+        else:
+            _render_verify_text(console, payload)
+        return 0 if payload["state"] == "passed" else 1
+
+    argv = verify.detect_test_command(
+        project_root, settings.resolve_test_command(project_root)
+    )
+    if argv is None:
+        notes.append(
+            "could not detect a test command; set one with "
+            "`issue-flow config set test_command '<command>'`"
+        )
+        return emit()
+
+    marker = None
+    changed: list[str] | None = None
+    if settings.resolve_essential_tests(project_root) and not full:
+        marker = settings.resolve_essential_marker(project_root)
+        changed = _changed_test_targets(project_root)
+        if changed is None:
+            notes.append("could not tell which tests changed; running the full suite")
+        elif not verify.is_pytest_command(argv):
+            notes.append("test_command is not pytest; running it unchanged")
+    steps = verify.plan_steps(argv, essential_marker=marker, changed_targets=changed)
+    hash_before = evidence.code_hash(project_root, ignore=ignore)
+    results = verify.run_steps(steps, project_root)
+    payload["steps"] = [asdict(result) for result in results]
+    passed = all(result.ok for result in results)
+    if any(r.label == "changed tests" and r.counts.get("deselected") for r in results):
+        notes.append(
+            "some changed tests did not run: a `-m` or `-k` filter in test_command "
+            "or the pytest settings deselected them"
+        )
+    if evidence.code_hash(project_root, ignore=ignore) != hash_before:
+        passed = False
+        notes.append(
+            "files changed while the tests ran, so the result does not describe one "
+            "version of the code; ignore or commit what the tests write, then rerun"
+        )
+    if passed:
+        payload["state"] = "passed"
+    saved = hash_before is not None and evidence.save(
+        project_root,
+        {
+            "passed": passed,
+            "code_hash": hash_before,
+            "commit": gitutils.head_sha(project_root),
+            "branch": gitutils.current_branch(project_root),
+            "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "steps": [
+                {key: value for key, value in step.items() if key != "output_tail"}
+                for step in payload["steps"]
+            ],
+        },
+    )
+    if not saved:
+        notes.append("no evidence recorded: this is not a usable git repository")
+    return emit()
+
+
+def _render_verify_text(console: Console, payload: dict[str, Any]) -> None:
+    state = str(payload["state"])
+    style = "green" if state in {"passed", "fresh"} else "red"
+    console.print(f"[{style}]{state}[/{style}]")
+    for step in payload["steps"]:
+        counts = ", ".join(f"{n} {name}" for name, n in step["counts"].items())
+        detail = step["problem"] or counts or "ok"
+        console.print(f"  {step['label']}: {escape(detail)} ({step['seconds']}s)")
+        console.print(f"    [dim]{escape(step['command'])}[/dim]")
+        if step["problem"] and step.get("output_tail"):
+            console.print(escape(step["output_tail"]), highlight=False)
+    for note in payload["notes"]:
+        console.print(f"  [dim]{escape(str(note))}[/dim]")
+
+
+# ---------------------------------------------------------------------------
+# agent pr-ready
+# ---------------------------------------------------------------------------
+
+
 _FAILURE_CONCLUSIONS = frozenset(
     {
         "FAILURE",
@@ -1737,6 +1881,86 @@ def classify_pr_ready(
     return payload
 
 
+def _plan_text(project_root: Path, settings: Settings, number: int | None) -> str:
+    """Text of ``issue<N>_plan.md`` from any tracking folder (``""`` if none)."""
+    for folder in _folders(project_root, settings).values():
+        path = folder / f"issue{number}_plan.md"
+        if path.is_file():
+            return path.read_text(encoding="utf-8", errors="replace")
+    return ""
+
+
+def _yolo_size_gate(
+    project_root: Path, settings: Settings, pr: dict[str, Any]
+) -> tuple[list[str], dict[str, Any]]:
+    """Problems and report fields for the ``yolo`` size limit and planned files."""
+    base = str(pr.get("baseRefName") or gitutils.default_branch(project_root))
+    ignore = _evidence_ignore(project_root, settings)
+    size = merge_gate.measure_diff(project_root, f"origin/{base}", ignore=ignore)
+    if size is None:
+        return [f"could not measure the change against origin/{base}"], {}
+    problems = merge_gate.size_problems(
+        size,
+        max_files=settings.resolve_yolo_max_files(project_root),
+        max_lines=settings.resolve_yolo_max_lines(project_root),
+    )
+    issue = tracking.issue_number_from_branch(gitutils.current_branch(project_root))
+    planned = merge_gate.planned_paths(_plan_text(project_root, settings, issue))
+    return problems, {
+        "changed_files": len(size.files),
+        "changed_lines": size.lines,
+        # None = the plan lists no files, so there is nothing to compare with.
+        "unplanned_files": (
+            merge_gate.unplanned_files(size.files, planned) if planned else None
+        ),
+    }
+
+
+def _apply_hands_off_gate(
+    project_root: Path,
+    settings: Settings,
+    pr: dict[str, Any],
+    classified: dict[str, Any],
+    *,
+    yolo: bool,
+) -> None:
+    """Tighten ``classified`` in place for a merge that no person looks at."""
+    notes: list[str] = classified["notes"]
+    if str(pr.get("state") or "").upper() == "MERGED":
+        classified["state"] = "merged"
+        return
+
+    proof = evidence.check(
+        project_root, ignore=_evidence_ignore(project_root, settings), ref="HEAD"
+    )
+    classified["evidence"] = proof.state
+    problems = [] if proof.ok else [proof.reason]
+    if yolo:
+        size_problems, fields = _yolo_size_gate(project_root, settings, pr)
+        problems += size_problems
+        classified.update(fields)
+        if fields.get("unplanned_files"):
+            notes.append("not in the plan: " + ", ".join(fields["unplanned_files"]))
+
+    root = gitutils.repo_root(project_root) or project_root
+    ci = merge_gate.ci_state(root, pr.get("statusCheckRollup") or [])
+    classified["ci"] = ci
+    if ci == "none":
+        notes.append("this repository has no CI: only the local tests back this merge")
+
+    if problems:
+        classified["state"] = "blocked"
+        notes.extend(problems)
+    elif classified["state"] != "ready":
+        return
+    elif pr.get("headRefOid") != gitutils.head_sha(project_root):
+        classified["state"] = "pending"
+        notes.append("the PR head is not the local HEAD; push, or wait for GitHub")
+    elif ci == "waiting":
+        classified["state"] = "pending"
+        notes.append("CI is configured but has not reported on this PR yet")
+
+
 def run_pr_ready(
     project_root: Path,
     console: Console,
@@ -1745,13 +1969,16 @@ def run_pr_ready(
     watch: bool,
     as_json: bool,
     repo: str | None = None,
+    hands_off: bool = False,
+    yolo: bool = False,
     sleep_fn: Callable[[float], None] = time.sleep,
     monotonic_fn: Callable[[], float] = time.monotonic,
     poll_seconds: float = _PR_READY_POLL_SECONDS,
 ) -> int:
     """Classify whether PR ``number`` (or the current branch PR) can merge.
 
-    Read-only: never merges. Exit 0 only when ``state`` is ``ready``.
+    Read-only: never merges. Exit 0 only when ``state`` is ``ready`` (or, with
+    ``hands_off`` / ``yolo``, already ``merged``). ``yolo`` implies ``hands_off``.
     """
     settings = Settings()
     budget_min = settings.resolve_checks_watch_minutes(project_root)
@@ -1796,6 +2023,7 @@ def run_pr_ready(
 
     deadline = monotonic_fn() + (budget_min * 60 if watch else 0)
     classified: dict[str, Any] | None = None
+    seen_ready = False
     while True:
         pr = gitutils.gh_pr_view(home, number, repo=repo)
         if pr is None and number is None:
@@ -1804,24 +2032,23 @@ def run_pr_ready(
             payload["state"] = "unknown"
             return emit(1)
         classified = classify_pr_ready(pr, gh_available=True)
-        for key in (
-            "state",
-            "pr",
-            "url",
-            "title",
-            "isDraft",
-            "mergeable",
-            "mergeStateStatus",
-            "reviewDecision",
-            "pending_checks",
-            "failing_checks",
-        ):
-            payload[key] = classified[key]
-        payload["notes"] = classified["notes"]
+        classified["head"] = pr.get("headRefOid") if pr else None
+        if pr is not None and (hands_off or yolo):
+            _apply_hands_off_gate(project_root, settings, pr, classified, yolo=yolo)
+        payload.update(classified)
         notes = classified["notes"]
         state = classified["state"]
-        if state in {"ready", "blocked"} or not watch:
-            return emit(0 if state == "ready" else 1)
+        # A follow-up job registers only after the one before it finishes, so a
+        # single green look can come too early. Look twice before a hands-off merge.
+        if state == "ready" and watch and classified.get("ci") == "present":
+            confirmed, seen_ready = seen_ready, True
+            if not confirmed:
+                sleep_fn(poll_seconds)
+                continue
+        else:
+            seen_ready = False
+        if state in {"ready", "merged", "blocked"} or not watch:
+            return emit(0 if state in {"ready", "merged"} else 1)
         if monotonic_fn() >= deadline:
             notes.append(f"watch budget ({budget_min} min) elapsed still {state}")
             payload["notes"] = notes
@@ -1847,6 +2074,10 @@ def _render_pr_ready_text(
         "mergeable",
         "mergeStateStatus",
         "reviewDecision",
+        "evidence",
+        "ci",
+        "changed_files",
+        "changed_lines",
     ):
         value = payload.get(field)
         if value is not None and value != "":
@@ -5816,6 +6047,11 @@ def _print_config_guide(console: Console, cfg_path: Path) -> None:
         "close (default squash); [bold]cycle_max_issues[/bold]: /iflow-run cycle "
         "queue cap (default 10); [bold]auto_adversarial_loops[/bold]: "
         "/iflow-run auto inter-epoch budget (default 2; trailing loops:<n>).[/dim]"
+    )
+    console.print(
+        "  [dim]- [bold]test_command[/bold]: what 'agent verify' runs (empty = "
+        "detect); [bold]yolo_max_files[/bold] / [bold]yolo_max_lines[/bold]: "
+        "largest change yolo may merge without a person (0 = no limit).[/dim]"
     )
     console.print(
         "  [dim]- [bold]pstack_skills[/bold]: vendored pstack skills to scaffold "

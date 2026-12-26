@@ -527,7 +527,7 @@ def test_issue_pause_moves_to_partly_solved() -> None:
 def test_issue_yolo_has_safeguards() -> None:
     """/iflow-run yolo must advertise the up-front safeguards before chaining."""
     rendered = _render("commands/iflow-run yolo.md.j2", _default_context())
-    assert "uv run pytest" in rendered
+    assert "issue-flow agent verify" in rendered
     assert "default branch" in rendered.lower()
     # Must not chain cleanup automatically.
     assert "/iflow-cleanup" in rendered
@@ -542,7 +542,7 @@ def test_issue_yolo_chains_hands_off_close() -> None:
         rendered = _render(template_name, _default_context())
         assert "/iflow-close yolo" in rendered, template_name
         assert "gh pr merge --squash" in rendered, template_name
-        assert "gh pr checks --watch" in rendered, template_name
+        assert "agent pr-ready --yolo --watch" in rendered, template_name
         assert "15" in rendered, template_name
 
 
@@ -560,8 +560,7 @@ def test_issue_close_yolo_token_merges_and_pulls() -> None:
         assert "--watch" in rendered, template_name
         assert "issue-flow agent pr-ready" in rendered, template_name
         assert "15" in rendered, template_name
-        assert "--squash --auto" in rendered, template_name
-        assert "last resort" in rendered.lower(), template_name
+        assert "--squash --auto" not in rendered, template_name
         # Branch deletion still belongs to /iflow-cleanup, never to close.
         assert "branch deletion stays in `/iflow-cleanup`" in rendered.lower(), (
             template_name
@@ -1442,3 +1441,12 @@ def test_worktree_first_false_renders_inplace_start() -> None:
     )
     assert "git switch -c" in cmd
     assert "Token `worktree`" in cmd
+
+
+def test_close_merge_goes_through_the_gate_and_never_auto_merges() -> None:
+    """Without branch protection, `--auto` merges at once with red or pending CI."""
+    merge = _render("skills/iflow_close/merge.md.j2", _default_context())
+    assert merge.index("agent pr-ready <number>") < merge.index("gh pr merge <number>")
+    assert "--match-head-commit" in merge
+    assert "gh pr merge <number> --squash --auto" not in merge
+    assert "never `--auto`" in merge

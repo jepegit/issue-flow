@@ -88,6 +88,11 @@ DEFAULT_WORKTREE_FIRST = True
 # Where issue worktrees go (#328): "" = next to the repo (default).
 DEFAULT_WORKTREES_DIR = ""
 DEFAULT_WORKTREES_IN_WORKSPACE = True
+# Merge gate for hands-off runs. ``test_command`` empty = detect from the project
+# files. The ``yolo_max_*`` limits bound what counts as a small change; 0 = no limit.
+DEFAULT_TEST_COMMAND = ""
+DEFAULT_YOLO_MAX_FILES = 10
+DEFAULT_YOLO_MAX_LINES = 400
 DEFAULT_PR_MERGE_METHOD = "squash"
 ALLOWED_PR_MERGE_METHODS = frozenset({"squash", "merge", "rebase"})
 DEFAULT_CYCLE_MAX_ISSUES = 10
@@ -868,6 +873,29 @@ def read_worktrees_in_workspace(cfg_path: Path) -> bool | None:
     return None
 
 
+def read_test_command(cfg_path: Path) -> str | None:
+    """Return the persisted ``[issueflow].test_command`` (``None`` if unset)."""
+    if not cfg_path.is_file():
+        return None
+    data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+    section = data.get("issueflow")
+    if isinstance(section, dict) and section.get("test_command") is not None:
+        return str(section["test_command"]).strip()
+    return None
+
+
+def read_yolo_limit(cfg_path: Path, key: str) -> int | None:
+    """Return ``yolo_max_files`` / ``yolo_max_lines``, or ``None`` if unset/invalid."""
+    if not cfg_path.is_file():
+        return None
+    data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+    section = data.get("issueflow")
+    value = section.get(key) if isinstance(section, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
 def read_pr_merge_method(cfg_path: Path) -> str | None:
     """Return persisted ``[issueflow].pr_merge_method``, or ``None`` if unset/invalid."""
     if not cfg_path.is_file():
@@ -1341,6 +1369,9 @@ def write_default_config(
     overwrite: bool = False,
     worktrees_dir: str = DEFAULT_WORKTREES_DIR,
     worktrees_in_workspace: bool = DEFAULT_WORKTREES_IN_WORKSPACE,
+    test_command: str = DEFAULT_TEST_COMMAND,
+    yolo_max_files: int = DEFAULT_YOLO_MAX_FILES,
+    yolo_max_lines: int = DEFAULT_YOLO_MAX_LINES,
 ) -> bool:
     """Create (or, with ``overwrite``, refresh) the project's ``config.toml``.
 
@@ -1421,6 +1452,9 @@ def write_default_config(
         section["pstack_skills"] = normalize_pstack_skills(pstack_skills)
         section["worktrees_dir"] = worktrees_dir
         section["worktrees_in_workspace"] = worktrees_in_workspace
+        section["test_command"] = test_command
+        section["yolo_max_files"] = yolo_max_files
+        section["yolo_max_lines"] = yolo_max_lines
     else:
         doc = tomlkit.document()
         doc.add(
@@ -1486,6 +1520,9 @@ def write_default_config(
             normalize_pstack_skills(pstack_skills),
             worktrees_dir=worktrees_dir,
             worktrees_in_workspace=worktrees_in_workspace,
+            test_command=test_command,
+            yolo_max_files=yolo_max_files,
+            yolo_max_lines=yolo_max_lines,
         )
 
     cfg_path.write_text(tomlkit.dumps(doc), encoding="utf-8")
@@ -1559,6 +1596,9 @@ def _commented_issueflow_table(
     pstack_skills: list[str] | None = None,
     worktrees_dir: str = DEFAULT_WORKTREES_DIR,
     worktrees_in_workspace: bool = DEFAULT_WORKTREES_IN_WORKSPACE,
+    test_command: str = DEFAULT_TEST_COMMAND,
+    yolo_max_files: int = DEFAULT_YOLO_MAX_FILES,
+    yolo_max_lines: int = DEFAULT_YOLO_MAX_LINES,
 ) -> tomlkit.items.Table:
     """Build a fresh ``[issueflow]`` table with explanatory comments per key."""
     table = tomlkit.table()
@@ -1968,4 +2008,19 @@ def _commented_issueflow_table(
         )
     )
     table["worktrees_in_workspace"] = worktrees_in_workspace
+    table.add(
+        tomlkit.comment(
+            "Test command 'issue-flow agent verify' runs, e.g. 'npm test'. "
+            "Empty = detect (uv, then poetry)."
+        )
+    )
+    table["test_command"] = test_command
+    table.add(
+        tomlkit.comment(
+            "Largest change /iflow-run yolo may merge without a person: files "
+            "and changed lines (0 = no limit; tracking and lock files excluded)."
+        )
+    )
+    table["yolo_max_files"] = yolo_max_files
+    table["yolo_max_lines"] = yolo_max_lines
     return table
