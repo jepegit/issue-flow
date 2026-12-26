@@ -255,6 +255,8 @@ def test_renamed_and_binary_files_are_measured(work: Path) -> None:
         ("on:\n  push:\n    branches: [main]\n", False),
         ("on:\n  push:\n    branches: ['**']\n", True),
         ("on:\n  push:\n    branches:\n      - main\n      - '*'\n", True),
+        ("on:\n  push:\n    branches: '**'\n", True),
+        ("on:\n  push:\n    branches: # all\n      # any\n      - '**'\n", True),
         ("on:\n  push:\n    tags: ['*']\n", False),
         ("on:\n  push:\n    branches: [main]\n    paths: ['**']\n", False),
         ("on:\n  push:\n    branches:\n      - main\n    paths:\n      - '*'\n", False),

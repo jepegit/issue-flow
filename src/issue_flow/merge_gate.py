@@ -29,10 +29,12 @@ LOCK_FILES = frozenset(
 # CI services that report to a PR but are configured outside .github/workflows.
 _OTHER_CI_FILES = (".circleci/config.yml", "azure-pipelines.yml", ".travis.yml")
 
-# `branches: ["*"]` / `["**"]`: a filter that lets every branch through.
-_ANY_BRANCH_RE = re.compile(
-    r"""\bbranches:\s*(?:\[[^\]]*|(?:-[^\n]*\n\s*)*-\s*)['"]\*\*?['"]"""
+# Everything under a `branches:` key, up to the next YAML key.
+_BRANCH_FILTER_RE = re.compile(
+    r"\bbranches:(.*?)(?=^\s*[\w-]+:|\Z)", re.MULTILINE | re.DOTALL
 )
+# A pattern that lets every branch through.
+_ANY_BRANCH_RE = re.compile(r"""['"]\*\*?['"]""")
 
 _FILES_HEADING_RE = re.compile(
     r"^#{2,}\s+Files to touch\b.*?$(.*?)(?=^#{1,3}\s|\Z)",
@@ -60,9 +62,11 @@ def expects_pr_workflows(repo_root: Path) -> bool:
         if "pull_request" in text:
             return True
         limited = re.search(r"\b(branches|tags):", text)
-        if re.search(r"\bpush\b", text) and (
-            not limited or _ANY_BRANCH_RE.search(text)
-        ):
+        any_branch = any(
+            _ANY_BRANCH_RE.search(branches)
+            for branches in _BRANCH_FILTER_RE.findall(text)
+        )
+        if re.search(r"\bpush\b", text) and (not limited or any_branch):
             return True
     return False
 
