@@ -475,6 +475,22 @@ def merge_base(cwd: Path, a: str, b: str) -> str | None:
     return _stdout([GIT, "merge-base", a, b], cwd) or None
 
 
+def changed_paths_since(cwd: Path, base_ref: str) -> list[str] | None:
+    """Paths changed since the branch left ``base_ref``, relative to ``cwd``.
+
+    Covers commits, uncommitted edits and untracked files under ``cwd``.
+    ``None`` when there is no common ancestor or git fails.
+    """
+    base = merge_base(cwd, "HEAD", base_ref)
+    if base is None:
+        return None
+    changed = _stdout([GIT, "diff", "--name-only", "--relative", "-z", base], cwd)
+    untracked = _stdout([GIT, "ls-files", "--others", "--exclude-standard", "-z"], cwd)
+    if changed is None or untracked is None:
+        return None
+    return sorted({p for p in (changed + "\0" + untracked).split("\0") if p})
+
+
 def content_landed(cwd: Path, ref: str, base_ref: str) -> bool | None:
     """True when every file ``ref`` changed since forking off ``base_ref`` is
     byte-identical on ``base_ref`` now.

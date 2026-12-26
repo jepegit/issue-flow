@@ -527,7 +527,7 @@ def test_issue_pause_moves_to_partly_solved() -> None:
 def test_issue_yolo_has_safeguards() -> None:
     """/iflow-run yolo must advertise the up-front safeguards before chaining."""
     rendered = _render("commands/iflow-run yolo.md.j2", _default_context())
-    assert "uv run pytest" in rendered
+    assert "issue-flow agent verify" in rendered
     assert "default branch" in rendered.lower()
     # Must not chain cleanup automatically.
     assert "/iflow-cleanup" in rendered

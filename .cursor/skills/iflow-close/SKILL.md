@@ -62,13 +62,7 @@ Before any `git`, `gh`, or `.issueflows/` operation, settle `<project_root>` and
 
 ## Steps
 
-1. **Sanity check.** Run the project test suite (e.g. `uv run pytest`) and any checks the repo relies on.
- **Essential tests:** run `pytest -m essential` (via the project's
- documented runner) as the required local sanity gate; *remind* that the full
- suite belongs on schedule/release CI when dual workflows exist (see
- `.issueflows/04-designs-and-guides/essential-tests.md`). If the project
- has no essential CI yet, still run essential locally and note the gap. A failing
- essential suite blocks the close unless the user explicitly agrees to skip it. If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner before committing. Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `.issueflows/04-designs-and-guides/`. After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.
+1. **Sanity check.** If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner first. Run `issue-flow agent verify --json` (the project's tests) and any other checks the repo relies on. Exit 1 blocks the close; `no tests ran` is also a failure. With `essential_tests` on, it runs `pytest -m essential` plus every test file this branch changed, so an unmarked new test still counts. The full suite belongs on schedule/release CI (see `.issueflows/04-designs-and-guides/essential-tests.md`); add `--full` to run it here.Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `.issueflows/04-designs-and-guides/`. After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.
 
 1a. **Essential tests review.**
 

@@ -130,6 +130,7 @@ Full recipe: [Use issue-flow in a folder of repos](workspaces.md).
 - One repo: `iflow pick` (or `iflow pick <N>`).
 - Workspace: repeat lifecycle **per repo**. The toml `default` is only a
   fallback when a command runs from the parent.
+- Before close: `issue-flow agent verify` runs the tests and fails when none ran.
 - After a non-yolo close: `issue-flow agent pr-ready [N] [--watch]` answers
   “can this PR merge yet?” — classify only, never merges.
 

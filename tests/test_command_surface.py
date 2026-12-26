@@ -372,7 +372,8 @@ def test_run_router_and_modes(loud_context: dict[str, object]) -> None:
         "skills/iflow_run/direct.md.j2",
         {**loud_context, "essential_tests": True, "test_runner": "pytest"},
     )
-    assert "pytest -m essential" in essential
+    assert "issue-flow agent verify" in essential
+    assert "every test file this issue changed" in essential
     assert "test-registry.md" in essential
 
 

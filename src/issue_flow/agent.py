@@ -4,7 +4,7 @@ These functions back ``issue-flow status`` (human-facing, top-level) and the
 ``issue-flow agent ...`` sub-commands (``state`` / ``preflight`` / ``switchback`` /
 ``default-sync`` / ``sync-branch`` / ``branches`` / ``version-plan`` / ``resolve`` /
 ``open-workspace`` / ``worktree-add`` / ``worktree-list`` / ``worktree-remove`` /
-``sweep`` / ``archive`` / ``capture`` / ``sub-issue-add``) that exist so AI agents
+``sweep`` / ``archive`` / ``capture`` / ``sub-issue-add`` / ``verify``) that exist so AI agents
 can ask the tool for a deterministic answer instead of re-deriving lifecycle
 state by hand on every run.
 
@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import time
+from dataclasses import asdict
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -38,6 +39,7 @@ from issue_flow import (
     readiness,
     skill_lint,
     tracking,
+    verify,
 )
 from issue_flow.config import Settings
 from issue_flow.editors import DEFAULT_EDITOR, EDITORS
@@ -1568,6 +1570,82 @@ def _pr_needs_sync(pr: dict[str, Any]) -> bool:
     if state in _NEEDS_SYNC_STATES:
         return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# agent verify
+# ---------------------------------------------------------------------------
+
+
+def _changed_test_targets(project_root: Path) -> list[str] | None:
+    """Changed tests versus ``origin/<default>`` (or the local default branch)."""
+    default = gitutils.default_branch(project_root)
+    targets = verify.changed_test_targets(project_root, f"origin/{default}")
+    if targets is None:
+        targets = verify.changed_test_targets(project_root, default)
+    return targets
+
+
+def run_verify(
+    project_root: Path, console: Console, *, full: bool, as_json: bool
+) -> int:
+    """Run the local test gate. Exit 0 only when tests ran and all passed."""
+    settings = Settings()
+    notes: list[str] = []
+    payload: dict[str, Any] = {"state": "failed", "steps": [], "notes": notes}
+
+    def emit() -> int:
+        if as_json:
+            _emit_json(console, payload)
+        else:
+            _render_verify_text(console, payload)
+        return 0 if payload["state"] == "passed" else 1
+
+    argv = verify.detect_test_command(
+        project_root, settings.resolve_test_command(project_root)
+    )
+    if argv is None:
+        notes.append(
+            "could not detect a test command; set one with "
+            "`issue-flow config set test_command '<command>'`"
+        )
+        return emit()
+
+    marker = None
+    changed: list[str] | None = None
+    if settings.resolve_essential_tests(project_root) and not full:
+        marker = settings.resolve_essential_marker(project_root)
+        changed = _changed_test_targets(project_root)
+        if changed is None:
+            notes.append("could not tell which tests changed; running the full suite")
+        elif not verify.is_pytest_command(argv):
+            notes.append("test_command is not pytest; running it unchanged")
+    steps = verify.plan_steps(argv, essential_marker=marker, changed_targets=changed)
+    results = verify.run_steps(steps, project_root)
+    payload["steps"] = [asdict(result) for result in results]
+    if all(result.ok for result in results):
+        payload["state"] = "passed"
+    return emit()
+
+
+def _render_verify_text(console: Console, payload: dict[str, Any]) -> None:
+    state = str(payload["state"])
+    style = "green" if state in {"passed", "fresh"} else "red"
+    console.print(f"[{style}]{state}[/{style}]")
+    for step in payload["steps"]:
+        counts = ", ".join(f"{n} {name}" for name, n in step["counts"].items())
+        detail = step["problem"] or counts or "ok"
+        console.print(f"  {step['label']}: {escape(detail)} ({step['seconds']}s)")
+        console.print(f"    [dim]{escape(step['command'])}[/dim]")
+        if step["problem"] and step["output_tail"]:
+            console.print(escape(step["output_tail"]), highlight=False)
+    for note in payload["notes"]:
+        console.print(f"  [dim]{escape(str(note))}[/dim]")
+
+
+# ---------------------------------------------------------------------------
+# agent pr-ready
+# ---------------------------------------------------------------------------
 
 
 _FAILURE_CONCLUSIONS = frozenset(

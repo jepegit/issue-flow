@@ -10,7 +10,7 @@ Read this to **finish one issue with a capable model**: implement, keep the book
 
 3. **Archived issue.** Stop when `issue<N>_*` already lives under `{{ partly_solved_folder }}/` or `{{ solved_folder }}/`. Re-open only through `/iflow-pick <N>`.
 
-4. **Tests up front.**{% if essential_tests and test_runner == "pytest" %} Run `pytest -m {{ essential_marker }}` through the project's runner.{% elif essential_tests %} Run the project's documented test command (`test_runner={{ test_runner }}` is outside the essential-tests gate).{% else %} Run the project's documented test command.{% endif %} Stop when the suite fails.
+4. **Tests up front.** Run `issue-flow agent verify --json`. Stop on exit 1.
 
 ## Chain
 
@@ -20,7 +20,7 @@ Read this to **finish one issue with a capable model**: implement, keep the book
 
 3. **Implement.** Read the design note under `{{ issueflows_dir }}/{{ designs_folder }}/` that matches the area. When `graphify-out/graph.json` exists, run `graphify query`, `graphify path`, or `graphify explain` before a broad search. After code edits, run `issue-flow graphify -C <project_root>` (AST `update` only). When graphify is missing or the command exits non-zero, report that once and continue with grep. Prefer `issue-flow agent … --json` when a helper already answers the question.
 
-4. **Tests again.** Same gate as preflight. Stop when the suite fails.
+4. **Tests again.** Run `issue-flow agent verify --json`{% if essential_tests and test_runner == "pytest" %}, which covers the essential suite and every test file this issue changed{% endif %}. Stop on exit 1.
 {%- if essential_tests and test_runner == "pytest" %}
    **Registry.** For tests this issue added or changed, write the row in `{{ issueflows_dir }}/{{ designs_folder }}/test-registry.md` (`@pytest.mark.{{ essential_marker }}` or leave unmarked). Whole-suite reclassification stays with `/iflow-status doctor`.
 {%- endif %}

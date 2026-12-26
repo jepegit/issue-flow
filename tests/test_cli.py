@@ -453,6 +453,7 @@ def test_agent_help_lists_subcommands(runner: CliRunner) -> None:
         "label-apply",
         "sub-issue-add",
         "pr-ready",
+        "verify",
     ):
         assert sub in plain
 

@@ -43,7 +43,7 @@ Finish and land the focus issue: tests, optional version bump, tracking updates,
 
 ## Steps
 
-1. **Sanity check.** Run the project test suite (e.g. `uv run pytest`) and any checks the repo relies on.{%- include "skills/_essential_tests_close_sanity.md.j2" -%}{% if ruff_autofix %} If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner before committing.{% endif %} Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `{{ issueflows_dir }}/{{ designs_folder }}/`.{% if suggest_graphify %} After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.{% endif %}{% if "pstack_blast_radius" in included_skills %} For a small diff you do not fully trust, *suggest* the `blast-radius` skill.{% endif %}
+1. **Sanity check.**{% if ruff_autofix %} If the project uses ruff, run `ruff check --fix` and `ruff format` through the project's runner first.{% endif %} Run `issue-flow agent verify --json` (the project's tests) and any other checks the repo relies on. Exit 1 blocks the close; `no tests ran` is also a failure.{%- include "skills/_essential_tests_close_sanity.md.j2" -%} Skim the diff and avoid bundling unrelated changes. Record any design decision from this issue under `{{ issueflows_dir }}/{{ designs_folder }}/`.{% if suggest_graphify %} After a large structural change, when `graphify-out/` exists, *suggest* `/iflow-status graph`.{% endif %}{% if "pstack_blast_radius" in included_skills %} For a small diff you do not fully trust, *suggest* the `blast-radius` skill.{% endif %}
 {%- if essential_tests and essential_review in ("close", "both") %}
 
 1a. **Essential tests review.**

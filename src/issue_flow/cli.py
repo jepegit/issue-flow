@@ -901,6 +901,30 @@ def agent_pr_sync(
     )
 
 
+@agent_app.command("verify")
+def agent_verify(
+    project_dir: Path = _PROJECT_DIR_OPTION,
+    full: bool = typer.Option(
+        False, "--full", help="Run the full suite even when essential_tests is on."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit a machine-readable JSON object."
+    ),
+) -> None:
+    """Run the project's tests as the local gate for close and merge.
+
+    With ``essential_tests`` on, runs the essential suite plus every test file
+    the branch changed; otherwise the full suite. The command comes from
+    ``test_command`` (empty = detect). Exit 0 only when tests ran and passed:
+    a run that collects no tests is a failure.
+    """
+    from issue_flow.agent import run_verify
+
+    raise typer.Exit(
+        code=run_verify(project_dir, _console, full=full, as_json=json_output)
+    )
+
+
 @agent_app.command("pr-ready")
 def agent_pr_ready(
     number: int | None = typer.Argument(
