@@ -32,7 +32,8 @@ released version, the baseline), `lean` and `guided` (this checkout).
 To use another agent, or Claude Code where `claude -p` is not signed in: make the
 folders with `--dry-run`, let the agent work in `<run>/work` after `. <run>/env.sh`,
 save its last message as `{"result": "..."}` in `<run>/result.json`, and run
-`score.py` on the folder.
+`score.py` on the folder. Tell the agent to write that message to a file itself, and to
+use no messaging tools: its report reads like a real one.
 
 ## What is scored
 
