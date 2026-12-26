@@ -239,3 +239,22 @@ def test_same_size_edit_right_after_a_commit_changes_the_hash(work: Path) -> Non
         (work / "module.py").write_text(f"VALUE = {value + 1}\n", encoding="utf-8")
         assert evidence.code_hash(work, ignore=ignore) != before
         _git(work, "commit", "-am", f"Value {value + 1}")
+
+
+def test_common_test_artifacts_do_not_invalidate_the_run(work: Path) -> None:
+    (work / "tests" / "test_new.py").write_text(
+        "def test_writes():\n    open('.coverage', 'a').write('x')\n", encoding="utf-8"
+    )
+    assert _verify(work)[0] == 0
+    assert _verify(work, "--check")[1]["state"] == "fresh"
+
+
+def test_changed_tests_deselected_by_project_settings_are_reported(work: Path) -> None:
+    ini = (work / "pytest.ini").read_text(encoding="utf-8")
+    (work / "pytest.ini").write_text(f"{ini}addopts = -m essential\n", encoding="utf-8")
+    (work / "tests" / "test_new.py").write_text(
+        ESSENTIAL + "\n\n" + FAILING, encoding="utf-8"
+    )
+    _, payload = _verify(work)
+
+    assert any("some changed tests did not run" in note for note in payload["notes"])

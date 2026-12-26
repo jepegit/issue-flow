@@ -316,8 +316,10 @@ This section replaces the **Yolo merge** and `--auto` parts of the section above
 - Evidence lives in the worktree's git folder. In the tracking folder it would
   have to be committed after the tests ran, and every PR would carry it.
 - A merge without a person needs `agent pr-ready --yolo` (or `--hands-off` on the
-  cycle's non-yolo lane) to exit 0. Checks a repository marks as not required
-  still do not block (#321).
+  cycle's non-yolo lane) to exit 0. `gh pr view` does not say which checks are
+  required, so in practice every failing or pending check blocks, also a bot's.
+- When workflows exist, a check from a bot is not enough: a GitHub Actions check
+  must have reported, and with `--watch` the PR must look ready twice in a row.
 - "No CI" is a text check of the workflow files. When it finds CI that never
   reports, the PR stays open: the mistake costs a manual merge, not a bad one.
 - Unplanned files are reported, not blocked: plans are rarely complete.

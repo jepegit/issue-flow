@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from issue_flow import gitutils
 
@@ -28,6 +29,9 @@ LOCK_FILES = frozenset(
 # CI services that report to a PR but are configured outside .github/workflows.
 _OTHER_CI_FILES = (".circleci/config.yml", "azure-pipelines.yml", ".travis.yml")
 
+# `branches: ["*"]` / `["**"]`: a filter that lets every branch through.
+_ANY_BRANCH_RE = re.compile(r"""['"]\*\*?['"]""")
+
 _FILES_HEADING_RE = re.compile(
     r"^#{2,}\s+Files to touch\b.*?$(.*?)(?=^#{1,3}\s|\Z)",
     re.MULTILINE | re.DOTALL | re.IGNORECASE,
@@ -43,21 +47,37 @@ class DiffSize:
     lines: int
 
 
-def expects_pr_checks(repo_root: Path) -> bool:
-    """True when the repository has CI that should report on a pull request.
+def expects_pr_workflows(repo_root: Path) -> bool:
+    """True when a GitHub Actions workflow should report on a pull request.
 
     A text check, not a YAML parse: a workflow counts when it mentions
-    ``pull_request``, or ``push`` without a branch filter.
+    ``pull_request``, or ``push`` without a filter that limits the branches.
     """
-    if any((repo_root / name).is_file() for name in _OTHER_CI_FILES):
-        return True
     for path in sorted((repo_root / ".github" / "workflows").glob("*.y*ml")):
         text = path.read_text(encoding="utf-8", errors="replace")
         if "pull_request" in text:
             return True
-        if re.search(r"\bpush\b", text) and not re.search(r"\b(branches|tags):", text):
+        limited = re.search(r"\b(branches|tags):", text)
+        if re.search(r"\bpush\b", text) and (
+            not limited or _ANY_BRANCH_RE.search(text)
+        ):
             return True
     return False
+
+
+def ci_state(repo_root: Path, rollup: list[dict[str, Any]]) -> str:
+    """``present``, ``none``, or ``waiting`` (CI exists but has not reported).
+
+    A check from another app, such as a review bot, does not show that the
+    repository's own workflows have started.
+    """
+    if expects_pr_workflows(repo_root):
+        started = any(check.get("workflowName") for check in rollup)
+        return "present" if started else "waiting"
+    if rollup:
+        return "present"
+    other_ci = any((repo_root / name).is_file() for name in _OTHER_CI_FILES)
+    return "waiting" if other_ci else "none"
 
 
 def measure_diff(cwd: Path, base_ref: str, *, ignore: list[str]) -> DiffSize | None:

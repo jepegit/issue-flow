@@ -15,7 +15,15 @@ pytestmark = pytest.mark.skipif(
     not gitutils.git_available(), reason="git is not on PATH"
 )
 
-GREEN = [{"name": "tests", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+GREEN = [
+    {
+        "name": "tests",
+        "workflowName": "CI",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+    }
+]
+BOT_ONLY = [{"name": "bot", "status": "COMPLETED", "conclusion": "SUCCESS"}]
 RED = [{"name": "tests", "status": "COMPLETED", "conclusion": "FAILURE"}]
 RUNNING = [{"name": "tests", "status": "IN_PROGRESS", "conclusion": ""}]
 
@@ -112,12 +120,44 @@ def test_no_ci_is_reported_but_does_not_block(ready) -> None:
     assert any("no CI" in note for note in payload["notes"])
 
 
-def test_configured_ci_that_has_not_reported_is_pending(ready, work: Path) -> None:
+@pytest.mark.parametrize("checks", [[], BOT_ONLY])
+def test_configured_ci_that_has_not_reported_is_pending(
+    ready, work: Path, checks: list
+) -> None:
     _commit(work, ".github/workflows/ci.yml", "on: [push, pull_request]\n")
     _record_passing_tests(work)
 
-    code, payload = ready(statusCheckRollup=[])
-    assert (code, payload["state"], payload["ci"]) == (1, "pending", "present")
+    code, payload = ready(statusCheckRollup=checks)
+    assert (code, payload["state"], payload["ci"]) == (1, "pending", "waiting")
+
+
+def test_watch_needs_two_ready_looks_so_a_follow_up_job_can_appear(
+    work: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pr = {
+        "number": 9,
+        "baseRefName": "main",
+        "state": "OPEN",
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "CLEAN",
+        "headRefOid": _git(work, "rev-parse", "HEAD"),
+    }
+    views = [{**pr, "statusCheckRollup": checks} for checks in (GREEN, GREEN + RED)]
+    payloads: list[dict[str, Any]] = []
+    monkeypatch.setattr(gitutils, "gh_available", lambda: True)
+    monkeypatch.setattr(gitutils, "gh_pr_view", lambda *_a, **_k: views.pop(0))
+    monkeypatch.setattr(agent, "_emit_json", lambda _c, p: payloads.append(p))
+
+    code = agent.run_pr_ready(
+        work,
+        Console(),
+        9,
+        watch=True,
+        as_json=True,
+        hands_off=True,
+        sleep_fn=lambda _s: None,
+    )
+    assert (code, payloads[-1]["state"], views) == (1, "blocked", [])
 
 
 def test_code_committed_after_the_tests_blocks(ready, work: Path) -> None:
@@ -213,6 +253,7 @@ def test_renamed_and_binary_files_are_measured(work: Path) -> None:
         ("on: [pull_request]\n", True),
         ("on: push\n", True),
         ("on:\n  push:\n    branches: [main]\n", False),
+        ("on:\n  push:\n    branches: ['**']\n", True),
         ("on:\n  schedule:\n    - cron: '0 3 * * 1'\n", False),
     ],
 )
@@ -220,4 +261,4 @@ def test_ci_detection(tmp_path: Path, workflow: str, expected: bool) -> None:
     folder = tmp_path / ".github" / "workflows"
     folder.mkdir(parents=True)
     (folder / "ci.yml").write_text(workflow, encoding="utf-8")
-    assert merge_gate.expects_pr_checks(tmp_path) is expected
+    assert merge_gate.expects_pr_workflows(tmp_path) is expected

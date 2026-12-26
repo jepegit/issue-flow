@@ -22,6 +22,16 @@ from issue_flow import gitutils
 
 EVIDENCE_FILE = "issue-flow/evidence.json"
 
+# Files that test runs commonly leave behind. They are not code, so a project that
+# does not gitignore them must not fail the gate because of them.
+TEST_ARTIFACTS = (
+    ":(glob)**/__pycache__/**",
+    ":(glob)**/.pytest_cache/**",
+    ":(glob)**/.coverage",
+    ":(glob)**/coverage.xml",
+    ":(glob)**/htmlcov/**",
+)
+
 FRESH = "fresh"
 STALE = "stale"
 FAILED = "failed"
@@ -97,7 +107,7 @@ def code_hash(cwd: Path, *, ignore: list[str], ref: str | None = None) -> str | 
         if git(*load) is None:
             return None
         remove = ("rm", "-r", "--cached", "--quiet", "--force", "--ignore-unmatch")
-        if ignore and git(*remove, "--", *ignore) is None:
+        if git(*remove, "--", *ignore, *TEST_ARTIFACTS) is None:
             return None
         return git("write-tree")
 
@@ -133,12 +143,14 @@ def check(cwd: Path, *, ignore: list[str], ref: str | None = None) -> EvidenceCh
     if current is None:
         return EvidenceCheck(MISSING, "could not hash the code with git", record)
     if record.get("code_hash") != current:
-        what = "the working tree" if ref is None else "the committed code"
+        reason = "the code changed since the last test run"
+        if ref is not None:
+            reason = (
+                "the last test run does not match the committed code; commit, ignore "
+                "or remove leftover files (see `git status`)"
+            )
         return EvidenceCheck(
-            STALE,
-            f"the last test run does not match {what}; "
-            "run `issue-flow agent verify` again",
-            record,
+            STALE, f"{reason}; run `issue-flow agent verify` again", record
         )
     if record.get("passed") is not True:
         return EvidenceCheck(FAILED, "the last test run failed on this code", record)

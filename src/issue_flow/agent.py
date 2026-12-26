@@ -1662,6 +1662,11 @@ def run_verify(
     results = verify.run_steps(steps, project_root)
     payload["steps"] = [asdict(result) for result in results]
     passed = all(result.ok for result in results)
+    if any(r.label == "changed tests" and r.counts.get("deselected") for r in results):
+        notes.append(
+            "some changed tests did not run: a `-m` or `-k` filter in test_command "
+            "or the pytest settings deselected them"
+        )
     if evidence.code_hash(project_root, ignore=ignore) != hash_before:
         passed = False
         notes.append(
@@ -1937,11 +1942,10 @@ def _apply_hands_off_gate(
         if fields.get("unplanned_files"):
             notes.append("not in the plan: " + ", ".join(fields["unplanned_files"]))
 
-    has_checks = bool(pr.get("statusCheckRollup"))
     root = gitutils.repo_root(project_root) or project_root
-    expects_checks = has_checks or merge_gate.expects_pr_checks(root)
-    classified["ci"] = "present" if expects_checks else "none"
-    if not expects_checks:
+    ci = merge_gate.ci_state(root, pr.get("statusCheckRollup") or [])
+    classified["ci"] = ci
+    if ci == "none":
         notes.append("this repository has no CI: only the local tests back this merge")
 
     if problems:
@@ -1952,7 +1956,7 @@ def _apply_hands_off_gate(
     elif pr.get("headRefOid") != gitutils.head_sha(project_root):
         classified["state"] = "pending"
         notes.append("the PR head is not the local HEAD; push, or wait for GitHub")
-    elif expects_checks and not has_checks:
+    elif ci == "waiting":
         classified["state"] = "pending"
         notes.append("CI is configured but has not reported on this PR yet")
 
@@ -2019,6 +2023,7 @@ def run_pr_ready(
 
     deadline = monotonic_fn() + (budget_min * 60 if watch else 0)
     classified: dict[str, Any] | None = None
+    seen_ready = False
     while True:
         pr = gitutils.gh_pr_view(home, number, repo=repo)
         if pr is None and number is None:
@@ -2033,6 +2038,15 @@ def run_pr_ready(
         payload.update(classified)
         notes = classified["notes"]
         state = classified["state"]
+        # A follow-up job registers only after the one before it finishes, so a
+        # single green look can come too early. Look twice before a hands-off merge.
+        if state == "ready" and watch and classified.get("ci") == "present":
+            confirmed, seen_ready = seen_ready, True
+            if not confirmed:
+                sleep_fn(poll_seconds)
+                continue
+        else:
+            seen_ready = False
         if state in {"ready", "merged", "blocked"} or not watch:
             return emit(0 if state in {"ready", "merged"} else 1)
         if monotonic_fn() >= deadline:
